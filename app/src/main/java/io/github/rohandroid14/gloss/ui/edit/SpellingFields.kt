@@ -69,7 +69,7 @@ private fun explanation(word: Word, state: EditState): String {
             "Gloss just found a meaning for “${word.term}”: ${word.meaning} Save your new spelling to replace it, or keep this one."
         !state.canSave -> "A word needs a spelling."
         correction == null || !state.respelled ->
-            "This word has no meaning yet. Correct the spelling, or leave it and Gloss will look for it when you’re online."
+            "This word has no meaning yet. If the spelling is wrong, correct it here."
         correction.unreadable ->
             "The dictionary can’t be read right now. You can save this spelling, and Gloss will look for its meaning later."
         correction.chosen != null -> "Found in the dictionary."
