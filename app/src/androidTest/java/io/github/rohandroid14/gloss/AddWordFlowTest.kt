@@ -1,6 +1,8 @@
 package io.github.rohandroid14.gloss
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Before
@@ -19,6 +22,7 @@ import org.junit.runner.RunWith
 /** Generous, because a freshly started emulator is slow. */
 private const val TIMEOUT = 30_000L
 
+/** Adding by typing, through the whole app. Voice is covered with a fake recognizer in AddByVoiceTest. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class AddWordFlowTest {
@@ -32,23 +36,91 @@ class AddWordFlowTest {
         app.database.clearAllTables()
     }
 
+    private fun waitFor(text: String) = compose.waitUntilAtLeastOneExists(hasText(text), TIMEOUT)
+
+    private fun openAndType(word: String) {
+        waitFor("0 words")
+        compose.onNodeWithContentDescription("Add a word").performClick()
+        waitFor("Type or spell instead")
+        compose.onNodeWithText("Type or spell instead").performClick()
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Word"), TIMEOUT)
+        compose.onNodeWithContentDescription("Word").performTextInput(word)
+    }
+
     @Test
     fun typedWordIsLookedUpSavedAndListed() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitUntilAtLeastOneExists(hasText("0 words"), TIMEOUT)
-            compose.onNodeWithContentDescription("Add a word").performClick()
-            compose.onNodeWithContentDescription("Word").performTextInput("lacon")
-            compose.waitUntilAtLeastOneExists(hasText("laconic"), TIMEOUT)
+            openAndType("lacon")
+            waitFor("laconic")
             compose.onNodeWithText("laconic").performClick()
-            compose.waitUntilAtLeastOneExists(hasText("Save laconic"), TIMEOUT)
+            waitFor("Save laconic")
             compose.onNodeWithContentDescription("Source").performScrollTo().performTextInput("Middlemarch")
             compose.onNodeWithContentDescription("Note").performScrollTo().performTextInput("The uncle")
             compose.onNodeWithText("Save laconic").performClick()
 
-            compose.waitUntilAtLeastOneExists(hasText("1 word"), TIMEOUT)
+            waitFor("1 word")
             compose.onNodeWithText("laconic").performClick()
-            compose.waitUntilAtLeastOneExists(hasText("The uncle"), TIMEOUT)
+            waitFor("The uncle")
             compose.onNodeWithText("Middlemarch").assertExists()
+        }
+    }
+
+    @Test
+    fun anotherMeaningCanBeChosen() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openAndType("laconic")
+            waitFor("Save laconic")
+            compose.onNodeWithText("Laid-back; casual; not intense.").performScrollTo().performClick()
+            compose.onNodeWithText("Save laconic").performClick()
+
+            waitFor("1 word")
+            compose.onNodeWithText("Laid-back; casual; not intense.").assertExists()
+        }
+    }
+
+    @Test
+    fun unknownWordIsSavedWithoutAMeaning() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openAndType("zzqflib")
+            waitFor("Look up “zzqflib” online")
+            compose.onNodeWithText("Look up “zzqflib” online").performClick()
+            waitFor("Save anyway")
+            compose.onNodeWithText("Save anyway").performClick()
+
+            waitFor("1 word")
+            compose.onNodeWithText("zzqflib").performClick()
+            waitFor("No meaning yet")
+        }
+    }
+
+    @Test
+    fun backAsksBeforeDroppingAWord() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openAndType("laconic")
+            waitFor("Save laconic")
+            Espresso.closeSoftKeyboard()
+            Espresso.pressBack()
+            waitFor("Leave without saving laconic?")
+            compose.onNodeWithText("Keep editing").performClick()
+            compose.onNodeWithText("Save laconic").assertExists()
+            Espresso.pressBack()
+            waitFor("Discard")
+            compose.onNodeWithText("Discard").performClick()
+            waitFor("0 words")
+        }
+    }
+
+    @Test
+    fun nothingIsLostWhenThePhoneTurns() {
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            openAndType("laconic")
+            waitFor("Save laconic")
+            compose.onNodeWithText("Laid-back; casual; not intense.").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Note").performScrollTo().performTextInput("The uncle")
+            screen.recreate()
+            waitFor("The uncle")
+            compose.onNodeWithText("Laid-back; casual; not intense.").assertIsSelected()
+            compose.onNodeWithText("Save laconic").assertExists()
         }
     }
 }
