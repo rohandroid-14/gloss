@@ -27,6 +27,19 @@ data class NewWord(
 /** A removed word with its history, kept so that a delete can be undone. */
 data class DeletedWord(val word: Word, val reviews: List<Review>)
 
+sealed interface Respelled {
+    data object Saved : Respelled
+
+    /** Another word already has this spelling; nothing was changed. */
+    data class Taken(val id: Long) : Respelled
+
+    /** The old spelling got a meaning in the meantime; nothing was changed. */
+    data object MeaningArrived : Respelled
+
+    /** The word was deleted. */
+    data object Missing : Respelled
+}
+
 class WordRepository(private val dao: WordDao, val now: () -> Long = System::currentTimeMillis) {
     /** Newest first. */
     val all: Flow<List<Word>> = dao.observeAll()
@@ -64,6 +77,43 @@ class WordRepository(private val dao: WordDao, val now: () -> Long = System::cur
 
     /** Applies [edit] to the stored word. */
     suspend fun edit(id: Long, edit: (Word) -> Word) = dao.change(id, edit = edit)
+
+    /**
+     * Corrects the spelling of a word that was saved without a meaning. Empty [entries] keep it waiting for one.
+     * A meaning that arrived for the old spelling is replaced only with [replaceMeaning], when the reader has seen it.
+     * [edit] changes the rest of the word in the same step.
+     */
+    suspend fun respell(
+        id: Long,
+        term: String,
+        entries: List<DictionaryEntry>,
+        entryIndex: Int = 0,
+        senseIndex: Int = 0,
+        replaceMeaning: Boolean = false,
+        edit: (Word) -> Word = { it },
+    ): Respelled {
+        val key = dictionaryKey(term)
+        require(key.isNotEmpty()) { "A word needs a spelling" }
+        val time = now()
+        var result: Respelled = Respelled.Missing
+        val holder = dao.changeKey(id, key) { stored ->
+            if (!stored.definitionPending && !replaceMeaning) {
+                result = Respelled.MeaningArrived
+                return@changeKey stored
+            }
+            result = Respelled.Saved
+            edit(stored).copy(
+                term = term.trim(),
+                key = key,
+                entries = entries,
+                entryIndex = entryIndex,
+                senseIndex = senseIndex,
+                definitionPending = entries.isEmpty(),
+                schedule = if (entries.isEmpty()) stored.schedule else stored.schedule.copy(dueAt = time),
+            )
+        }
+        return if (holder != null) Respelled.Taken(holder) else result
+    }
 
     suspend fun delete(id: Long): DeletedWord? {
         val word = dao.get(id) ?: return null

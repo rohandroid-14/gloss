@@ -295,7 +295,7 @@ class ViewModelTest {
     @Test
     fun editChangesOnlyWhatTheReaderChanged() = test {
         dao.insert(word("laconic") { copy(entries = listOf(entry("a", "b")), note = "old", examples = listOf("one", "two")) })
-        val model = EditViewModel(1, words, speech, SavedStateHandle())
+        val model = EditViewModel(1, dictionary, words, speech, SavedStateHandle())
         runCurrent()
         assertFalse(model.state.value.changed)
         model.form { copy(note = "old  ") }
@@ -319,7 +319,7 @@ class ViewModelTest {
     @Test
     fun aDefinitionThatArrivesWhileEditingIsKept() = test {
         dao.insert(word("flibber") { copy(entries = emptyList(), definitionPending = true) })
-        val model = EditViewModel(1, words, speech, SavedStateHandle())
+        val model = EditViewModel(1, dictionary, words, speech, SavedStateHandle())
         runCurrent()
         model.form { copy(note = "typed") }
         words.edit(1) { it.copy(entries = listOf(entry("to flap")), definitionPending = false) }
@@ -333,7 +333,7 @@ class ViewModelTest {
 
     @Test
     fun editingADeletedWordEnds() = test {
-        val model = EditViewModel(9, words, speech, SavedStateHandle())
+        val model = EditViewModel(9, dictionary, words, speech, SavedStateHandle())
         runCurrent()
         assertTrue(model.state.value.missing)
     }

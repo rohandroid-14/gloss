@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.rohandroid14.gloss.GlossApp
+import io.github.rohandroid14.gloss.speech.Hearing
 import io.github.rohandroid14.gloss.speech.VoiceTools
 import io.github.rohandroid14.gloss.ui.components.BarButton
 import io.github.rohandroid14.gloss.ui.components.FittedWord
@@ -39,26 +40,34 @@ import io.github.rohandroid14.gloss.ui.theme.Gloss
 import io.github.rohandroid14.gloss.ui.theme.GlossType
 
 @Composable
-fun EditWordScreen(app: GlossApp, id: Long, onBack: () -> Unit, tools: VoiceTools = VoiceTools()) {
-    val model = viewModel { EditViewModel(id, app.words, tools.speech(app), createSavedStateHandle()) }
+fun EditWordScreen(app: GlossApp, id: Long, onBack: () -> Unit, onOpen: (Long) -> Unit, tools: VoiceTools = VoiceTools()) {
+    val model = viewModel { EditViewModel(id, app.dictionary, app.words, tools.speech(app), createSavedStateHandle()) }
     val state by model.state.collectAsStateWithLifecycle()
     val sources by model.sources.collectAsStateWithLifecycle()
     val dictation by model.dictation.state.collectAsStateWithLifecycle()
     val mic = tools.mic(model.dictation::answer)
     val activity = LocalActivity.current
-    var leaving by rememberSaveable { mutableStateOf(false) }
+    var leavingFor by rememberSaveable { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(state.done, state.missing) { if (state.done || state.missing) onBack() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (activity?.isChangingConfigurations != true) model.dictation.cancel() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (dictation.openSettings && mic.granted) model.dictation.cancel() }
 
-    val leave = { if (state.changed) leaving = true else onBack() }
-    BackHandler(enabled = state.changed && !state.done) { leaving = true }
-    if (leaving) {
-        DiscardDialog("Discard your changes?", "The word stays as it was.", { leaving = false }, {
-            leaving = false
-            onBack()
+    val leave = { if (state.changed) leavingFor = BACK else onBack() }
+    BackHandler(enabled = state.changed && !state.done) { leavingFor = BACK }
+    leavingFor?.let { destination ->
+        DiscardDialog("Discard your changes?", "The word stays as it was.", { leavingFor = null }, {
+            leavingFor = null
+            if (destination == BACK) onBack() else onOpen(destination)
         })
+    }
+    val listen = { target: EditTarget ->
+        app.speaker.stop()
+        if (mic.granted) model.dictation.listen(target)
+        else {
+            model.dictation.awaitPermission(target)
+            mic.ask()
+        }
     }
 
     Column(Modifier.fillMaxSize().background(Gloss.colors.background).safeDrawingPadding().imePadding()) {
@@ -69,8 +78,19 @@ fun EditWordScreen(app: GlossApp, id: Long, onBack: () -> Unit, tools: VoiceTool
             Text("Edit", style = GlossType.Small)
             FittedWord(word.term, style = GlossType.Title)
             Rule(Modifier.padding(top = 14.dp, bottom = 20.dp))
-            if (word.entries.isEmpty()) {
-                Text("This word has no meaning yet. Gloss will look for it when you’re online.")
+            if (word.definitionPending || state.respelled) {
+                val hearing = if (dictation.target == EditTarget.Spelling) dictation.hearing else Hearing.Off
+                SpellingFields(
+                    word = word,
+                    state = state,
+                    hearing = hearing,
+                    openSettings = settingsAction(dictation, mic::openSettings),
+                    onSpeak = { if (hearing.active) model.dictation.finish() else listen(EditTarget.Spelling) },
+                    onType = model::respell,
+                    onChoose = model::choose,
+                    onMeaning = model::correctedMeaning,
+                    onKeep = model::keepSpelling,
+                )
             } else {
                 MeaningPicker(word.term, word.entries, state.meaning.entry, state.meaning.sense, model::meaning)
             }
@@ -79,17 +99,10 @@ fun EditWordScreen(app: GlossApp, id: Long, onBack: () -> Unit, tools: VoiceTool
                 form = state.form,
                 sources = sources,
                 voice = FormVoice(
-                    target = dictation.target,
+                    target = (dictation.target as? EditTarget.Form)?.field,
                     hearing = dictation.hearing,
                     openSettings = settingsAction(dictation, mic::openSettings),
-                    listen = { field ->
-                        app.speaker.stop()
-                        if (mic.granted) model.dictation.listen(field)
-                        else {
-                            model.dictation.awaitPermission(field)
-                            mic.ask()
-                        }
-                    },
+                    listen = { listen(EditTarget.Form(it)) },
                     finish = model.dictation::finish,
                 ),
                 onForm = { model.form(it) },
@@ -97,10 +110,15 @@ fun EditWordScreen(app: GlossApp, id: Long, onBack: () -> Unit, tools: VoiceTool
             )
             Spacer(Modifier.height(20.dp))
         }
-        PrimaryButton(
-            "Save changes",
-            { if (state.changed) model.save() else onBack() },
-            Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 14.dp),
-        )
+        val wide = Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 14.dp)
+        val taken = state.correction?.takenBy
+        if (taken != null) {
+            PrimaryButton("Open ${state.correction?.term}", { if (state.formChanged) leavingFor = taken else onOpen(taken) }, wide)
+        } else {
+            PrimaryButton("Save changes", { if (state.changed) model.save() else onBack() }, wide, enabled = state.canSave)
+        }
     }
 }
+
+/** Word ids start at 1. */
+private const val BACK = 0L

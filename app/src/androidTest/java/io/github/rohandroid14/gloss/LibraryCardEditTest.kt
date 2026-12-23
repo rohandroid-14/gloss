@@ -19,6 +19,7 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.rohandroid14.gloss.data.NewWord
+import io.github.rohandroid14.gloss.data.Respelled
 import io.github.rohandroid14.gloss.data.db.ReviewKind
 import io.github.rohandroid14.gloss.domain.Rating
 import io.github.rohandroid14.gloss.ui.Routes
@@ -93,6 +94,34 @@ class LibraryCardEditTest {
             val saved = runBlocking { app.words.observe(id).first() }!!
             assertEquals("Laid-back; casual; not intense.", saved.meaning)
             assertEquals("Middlemarch", saved.sourceTitle)
+        }
+    }
+
+    @Test
+    fun aMisspelledWordIsCorrectedAndNeverCollides() {
+        val existing = add("halcyon")
+        val id = runBlocking { app.words.add(NewWord("lakonick", emptyList(), note = "The uncle")) }!!
+        open(Routes.word(id)).use {
+            waitFor("No meaning yet")
+            compose.onNodeWithText("Edit").performClick()
+            waitFor("Save changes")
+            compose.onNodeWithContentDescription("Spelling").performTextReplacement("halcyon")
+            waitFor("Open halcyon")
+            // The table itself must refuse too, without a crash.
+            assertEquals(Respelled.Taken(existing), runBlocking { app.words.respell(id, "Halcyon", emptyList()) })
+
+            compose.onNodeWithContentDescription("Spelling").performTextReplacement("laconic")
+            waitFor("Laid-back; casual; not intense.")
+            compose.onNodeWithText("Laid-back; casual; not intense.").performScrollTo().performClick()
+            compose.onNodeWithText("Save changes").performClick()
+
+            waitFor("The uncle")
+            waitGone("No meaning yet")
+            val saved = runBlocking { app.words.observe(id).first() }!!
+            assertEquals("laconic" to "Laid-back; casual; not intense.", saved.term to saved.meaning)
+            assertEquals(false, saved.definitionPending)
+
+            assertEquals(2, runBlocking { app.words.all.first() }.size)
         }
     }
 

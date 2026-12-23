@@ -78,7 +78,7 @@ private fun Status(online: OnlineSearch, term: String, noMatches: Boolean, onLoo
 }
 
 @Composable
-private fun MatchRow(match: Match, chosen: Boolean, onClick: () -> Unit) {
+fun MatchRow(match: Match, chosen: Boolean, onClick: () -> Unit) {
     val gloss = match.entries.firstOrNull()?.senses?.firstOrNull()?.gloss.orEmpty()
     Column(Modifier.selectable(chosen, role = Role.Button, onClick = onClick)) {
         // Side by side, very large text would leave no room for the meaning.

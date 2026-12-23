@@ -69,4 +69,13 @@ class WordFinderTest {
         assertEquals(listOf("petrichor"), finder.typed("petricor").matches.map { it.word })
         assertEquals(listOf("run"), finder.typed("ran ").matches.map { it.word })
     }
+
+    @Test
+    fun aCorrectionCanBeSaidOrSpelled() = runTest {
+        assertEquals("laconic", finder.corrected(listOf("la conic"))?.exact?.word)
+        assertEquals("laconic", finder.corrected(listOf("ell ay see oh en eye see"))?.exact?.word)
+        assertEquals("zq", finder.corrected(listOf("zed queue"))?.word)
+        assertEquals("flibber", finder.corrected(listOf("flibber"))?.word)
+        assertNull(finder.corrected(listOf("?")))
+    }
 }
