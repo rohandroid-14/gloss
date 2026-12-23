@@ -6,8 +6,11 @@ A *gloss* is a short note in a book's margin that explains a difficult word.
 
 <p>
   <img src="docs/screenshots/library.png" width="240" alt="Library">
-  <img src="docs/screenshots/search.png" width="240" alt="Adding a word">
+  <img src="docs/screenshots/add.png" width="240" alt="Choosing the meaning of a new word">
   <img src="docs/screenshots/card.png" width="240" alt="Word card">
+  <img src="docs/screenshots/flashcard.png" width="240" alt="Flashcard">
+  <img src="docs/screenshots/quiz.png" width="240" alt="Quiz">
+  <img src="docs/screenshots/tracker.png" width="240" alt="Tracker">
 </p>
 
 ## What it does
@@ -60,7 +63,7 @@ The repository contains a small sample, `app/dictionary/sample/dictionary.db`, s
 python tools/build_dictionary.py --full --work <temporary folder> --out app/dictionary/full/dictionary.db
 ```
 
-This downloads about 530 MB. Git ignores the result, and Gradle uses it whenever it is there. `python -m unittest discover tools` tests the script.
+Or download `dictionary.db` from the [latest release](https://github.com/rohandroid-14/gloss/releases/latest) and put it in `app/dictionary/full/`. The script downloads about 530 MB. Git ignores the result, and Gradle uses it whenever it is there. `python -m unittest discover tools` tests the script.
 
 Definitions come from [Wiktionary](https://en.wiktionary.org), extracted by [kaikki.org](https://kaikki.org), and are available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Gloss shortens entries and leaves some out.
 
