@@ -1,0 +1,92 @@
+{
+ "word": "petrichor",
+ "entries": [
+  {
+   "language": {
+    "code": "en",
+    "name": "English"
+   },
+   "partOfSpeech": "noun",
+   "pronunciations": [
+    {
+     "type": "ipa",
+     "text": "/ˈpɛt.ɹɪ.kə",
+     "tags": [
+      "Received Pronunciation"
+     ]
+    },
+    {
+     "type": "ipa",
+     "text": "-ˌkɔː/",
+     "tags": [
+      "Received Pronunciation"
+     ]
+    },
+    {
+     "type": "ipa",
+     "text": "/ˈpɛt.ɹɪˌkɔɹ",
+     "tags": [
+      "Canada",
+      "US"
+     ]
+    },
+    {
+     "type": "ipa",
+     "text": "-kɚ/",
+     "tags": [
+      "Canada",
+      "US"
+     ]
+    }
+   ],
+   "forms": [],
+   "senses": [
+    {
+     "definition": "The distinctive scent, caused by geosmin, which accompanies the first rain after a long, warm, dry spell.",
+     "tags": [
+      "uncountable"
+     ],
+     "examples": [],
+     "quotes": [
+      {
+       "text": "Though it had yet to begin raining, the familiar smell of petrichor appeared to be already present and Neelam suddenly wished she was sitting at home with a nice cup of tea and a good book.",
+       "reference": "2010, Val Panesar, For the Sake of the Future:"
+      },
+      {
+       "text": "The sources of the heavenly scent during and immediately after it rains are petrichor and geosmin. Petricor is an oil produced by plants then absorbed by rocks and soil and released into the air during rainfall.",
+       "reference": "2012, Diane Olson, A Nature Lover's Almanac, Gibbs Smith, →ISBN:"
+      }
+     ],
+     "synonyms": [],
+     "antonyms": [],
+     "subsenses": []
+    },
+    {
+     "definition": "The yellow organic oil that yields this scent.",
+     "tags": [
+      "uncountable"
+     ],
+     "examples": [],
+     "quotes": [
+      {
+       "text": "He hypothesizes that this factor may be petrichor, an oil which has been isolated from silicate minerals and rocks[…].",
+       "reference": "1980, John E Bardach et al., Fish Behavior and its Use in the Capture and Culture of Fishes:"
+      }
+     ],
+     "synonyms": [],
+     "antonyms": [],
+     "subsenses": []
+    }
+   ],
+   "synonyms": [],
+   "antonyms": []
+  }
+ ],
+ "source": {
+  "url": "https://en.wiktionary.org/wiki/petrichor",
+  "license": {
+   "name": "CC BY-SA 4.0",
+   "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  }
+ }
+}

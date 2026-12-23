@@ -1,0 +1,126 @@
+{
+ "word": "colour",
+ "entries": [
+  {
+   "language": {
+    "code": "en",
+    "name": "English"
+   },
+   "partOfSpeech": "noun",
+   "pronunciations": [],
+   "forms": [
+    {
+     "word": "colours",
+     "tags": [
+      "plural"
+     ]
+    },
+    {
+     "word": "color",
+     "tags": [
+      "alternative",
+      "US"
+     ]
+    }
+   ],
+   "senses": [
+    {
+     "definition": "Commonwealth and Ireland standard spelling of color.",
+     "tags": [
+      "countable",
+      "uncountable"
+     ],
+     "examples": [],
+     "quotes": [
+      {
+       "text": "Substances float around each other until you crush them all with a blender. Add a bit of white miso, lemon juice, truffle oil, chives: survey your wreckage, which will be the wrong colour (cream with a hint of grey) and the wrong consistency (gluey).",
+       "reference": "2018 July 19, Zoe Williams, “Can ditching meat and dairy open up new taste sensations? My week as a foodie vegan”, in The Guardian, archived from the original on 29 Aug 2022:"
+      }
+     ],
+     "synonyms": [],
+     "antonyms": [],
+     "subsenses": []
+    }
+   ],
+   "synonyms": [],
+   "antonyms": []
+  },
+  {
+   "language": {
+    "code": "en",
+    "name": "English"
+   },
+   "partOfSpeech": "adjective",
+   "pronunciations": [],
+   "forms": [
+    {
+     "word": "color",
+     "tags": [
+      "alternative",
+      "US"
+     ]
+    }
+   ],
+   "senses": [
+    {
+     "definition": "Commonwealth and Ireland standard spelling of color.",
+     "tags": [
+      "not comparable"
+     ],
+     "examples": [],
+     "quotes": [],
+     "synonyms": [],
+     "antonyms": [],
+     "subsenses": []
+    }
+   ],
+   "synonyms": [],
+   "antonyms": []
+  },
+  {
+   "language": {
+    "code": "en",
+    "name": "English"
+   },
+   "partOfSpeech": "verb",
+   "pronunciations": [],
+   "forms": [
+    {
+     "word": "colours",
+     "tags": [
+      "present",
+      "singular",
+      "third-person"
+     ]
+    },
+    {
+     "word": "colouring",
+     "tags": [
+      "participle",
+      "present"
+     ]
+    }
+   ],
+   "senses": [
+    {
+     "definition": "Commonwealth and Ireland standard spelling of color.",
+     "tags": [],
+     "examples": [],
+     "quotes": [],
+     "synonyms": [],
+     "antonyms": [],
+     "subsenses": []
+    }
+   ],
+   "synonyms": [],
+   "antonyms": []
+  }
+ ],
+ "source": {
+  "url": "https://en.wiktionary.org/wiki/colour",
+  "license": {
+   "name": "CC BY-SA 4.0",
+   "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  }
+ }
+}

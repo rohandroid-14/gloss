@@ -1,0 +1,90 @@
+{
+ "word": "kick the bucket",
+ "entries": [
+  {
+   "language": {
+    "code": "en",
+    "name": "English"
+   },
+   "partOfSpeech": "verb",
+   "pronunciations": [
+    {
+     "type": "ipa",
+     "text": "/ˈkɪk ðə ˈbʌkɪt/",
+     "tags": [
+      "Received Pronunciation",
+      "US"
+     ]
+    }
+   ],
+   "forms": [
+    {
+     "word": "kicks the bucket",
+     "tags": [
+      "present",
+      "singular",
+      "third-person"
+     ]
+    },
+    {
+     "word": "kicking the bucket",
+     "tags": [
+      "participle",
+      "present"
+     ]
+    }
+   ],
+   "senses": [
+    {
+     "definition": "(idiomatic, euphemistic, colloquial, humorous) To die.",
+     "tags": [
+      "colloquial",
+      "euphemistic",
+      "humorous",
+      "idiomatic"
+     ],
+     "examples": [
+      "The old horse finally kicked the bucket."
+     ],
+     "quotes": [
+      {
+       "text": "My posthumous book Allegorizings, which will go to press in London and New York the minute I kick the bucket, is loosely governed by my growing conviction that almost nothing in life is only what it seems. It contains nothing revelatory at all.",
+       "reference": "2015 April 22, Sam Jordison, quoting Jan Morris, “Jan Morris talks about Venice”, in The Guardian:"
+      }
+     ],
+     "synonyms": [
+      "kick it",
+      "bite the dust",
+      "buy the farm",
+      "assume room temperature"
+     ],
+     "antonyms": [],
+     "subsenses": []
+    },
+    {
+     "definition": "(idiomatic, colloquial, of a machine) To break down such that it cannot be repaired.",
+     "tags": [
+      "colloquial",
+      "idiomatic"
+     ],
+     "examples": [
+      "I think my sewing machine has kicked the bucket."
+     ],
+     "quotes": [],
+     "synonyms": [],
+     "antonyms": [],
+     "subsenses": []
+    }
+   ],
+   "synonyms": [],
+   "antonyms": []
+  }
+ ],
+ "source": {
+  "url": "https://en.wiktionary.org/wiki/kick the bucket",
+  "license": {
+   "name": "CC BY-SA 4.0",
+   "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  }
+ }
+}
