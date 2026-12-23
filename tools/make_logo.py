@@ -37,3 +37,30 @@ save("drawable/ic_launcher_foreground.xml", vector(
 mono = "\n".join([LINE.format(a=-60, b=160), G])
 save("drawable/ic_launcher_monochrome.xml", vector(
     108, f'<group android:pivotX="50" android:pivotY="50" android:scaleX="0.62" android:scaleY="0.62">\n{mono}\n</group>'))
+
+
+def word_path(text, size):
+    """The outline of a word with its baseline at y = size, and its width."""
+    scale, x, pen = size / font["head"].unitsPerEm, 0, SVGPathPen(glyphs, lambda v: f"{v:.2f}".rstrip("0").rstrip("."))
+    for char in text:
+        glyph = glyphs[font.getBestCmap()[ord(char)]]
+        glyph.draw(TransformPen(pen, Transform(scale, 0, 0, -scale, x, size)))
+        x += glyph.width * scale
+    return pen.getCommands(), x
+
+
+# Widget art follows light and dark mode through the colour resources.
+def themed(body):
+    return body.replace(INK, "@color/ink").replace(GREEN, "@color/green")
+
+
+save("drawable/widget_mark.xml", themed(
+    '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="35dp" android:height="42dp" '
+    'android:viewportWidth="83" android:viewportHeight="100">\n'
+    + "\n".join([BAR.format(x=0), LINE.format(a=0, b=100), G]) + "\n</vector>\n"))
+path, width = word_path("halcyon", 58)
+save("drawable/widget_sample_word.xml", themed(
+    f'<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" '
+    f'tools:ignore="VectorPath" android:width="{width:.0f}dp" android:height="76dp" '
+    f'android:viewportWidth="{width:.2f}" android:viewportHeight="76">\n'
+    f'<path android:fillColor="{INK}" android:pathData="{path}"/>\n</vector>\n'))
