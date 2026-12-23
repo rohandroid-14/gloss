@@ -10,6 +10,7 @@ import androidx.room.Transaction
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Update
+import io.github.rohandroid14.gloss.data.backup.BackupDao
 import io.github.rohandroid14.gloss.data.dictionary.DictionaryEntry
 import io.github.rohandroid14.gloss.domain.Schedule
 import kotlinx.coroutines.flow.Flow
@@ -99,4 +100,5 @@ class Converters {
 @TypeConverters(Converters::class)
 abstract class GlossDatabase : RoomDatabase() {
     abstract fun words(): WordDao
+    abstract fun backup(): BackupDao
 }
