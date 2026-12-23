@@ -16,3 +16,5 @@ design/mockups/src/*.html
 # Other people's artwork and the private brief stay on this PC
 reference-folder/
 app_idea.md
+# Too large for git; built by tools/build_dictionary.py
+app/dictionary/full/
