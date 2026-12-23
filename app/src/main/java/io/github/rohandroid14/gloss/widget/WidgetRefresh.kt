@@ -5,9 +5,11 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import androidx.glance.appwidget.updateAll
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -44,6 +46,7 @@ object WidgetRefresh {
 
     /** Called once when the app process starts. */
     fun start(app: GlossApp) {
+        followTextSize(app)
         app.scope.launch {
             app.words.all
                 .map { words ->
@@ -56,6 +59,20 @@ object WidgetRefresh {
                 }
         }
     }
+
+    /** The home screen enlarges the text by itself, but only the app can make the rest fit again. */
+    private fun followTextSize(app: GlossApp) = app.registerComponentCallbacks(object : ComponentCallbacks {
+        private var last = app.resources.configuration.run { fontScale to densityDpi }
+
+        override fun onConfigurationChanged(configuration: Configuration) {
+            val current = configuration.fontScale to configuration.densityDpi
+            if (current != last) app.scope.launch { refresh(app) }
+            last = current
+        }
+
+        @Deprecated("Never called by current Android versions")
+        override fun onLowMemory() = Unit
+    })
 
     fun changed() = _changes.update { it + 1 }
 

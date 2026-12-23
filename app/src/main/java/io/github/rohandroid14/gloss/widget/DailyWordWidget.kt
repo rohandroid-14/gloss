@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -63,7 +64,8 @@ class DailyWordWidget : GlanceAppWidget() {
         provideContent {
             val changes by WidgetRefresh.changes.collectAsState()
             val word by produceState(first, changes) { value = app.wordOfTheDay() }
-            DailyWordCard(word)
+            // Drawn again even when the word is the same, because the text size may have changed.
+            key(changes) { DailyWordCard(word) }
         }
     }
 }
@@ -91,7 +93,7 @@ internal data class CardLayout(val padding: Int, val header: Boolean, val label:
             val width = size.width.value
             val height = size.height.value
             val padding = if (width < 200 || height < 150) 16 else 22
-            val header = height >= 140 * fontScale.coerceAtMost(1.3f)
+            val header = height >= 140 * fontScale
             val left = height - 2 * padding - if (header) MARK_HEIGHT else 0
             return CardLayout(
                 padding = padding,

@@ -78,7 +78,7 @@ class TrackerTest {
         compose.onNodeWithContentDescription(
             "Calendar of the last 12 weeks. 6 words added on 5 of 80 days. Most on Tuesday 22 December, 2 words.",
         ).assertExists()
-        compose.onNodeWithText("4 from books, 1 from a podcast, 1 without a source").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("4\u00A0from books, 1\u00A0from a podcast, 1\u00A0without a source").performScrollTo().assertIsDisplayed()
     }
 
     @Test

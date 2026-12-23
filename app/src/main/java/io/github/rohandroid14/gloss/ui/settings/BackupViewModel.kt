@@ -50,11 +50,14 @@ class BackupViewModel(private val app: GlossApp) : ViewModel() {
 
     fun export(target: Uri) = run("Exporting") {
         val time = app.words.now()
+        var started = false
         val count = try {
-            backup.export { app.contentResolver.openOutputStream(target, "wt") ?: throw FileNotFoundException() }
+            backup.export {
+                (app.contentResolver.openOutputStream(target, "wt") ?: throw FileNotFoundException()).also { started = true }
+            }
         } catch (e: Exception) {
-            // An incomplete file must not be mistaken for a backup.
-            runCatching { DocumentsContract.deleteDocument(app.contentResolver, target) }
+            // An incomplete file must not be mistaken for a backup. Before writing starts, it may still be an older, good one.
+            if (started) runCatching { DocumentsContract.deleteDocument(app.contentResolver, target) }
             if (e is CancellationException) throw e
             return@run BackupState.Failed("The file could not be saved. Choose another place and try again.")
         }

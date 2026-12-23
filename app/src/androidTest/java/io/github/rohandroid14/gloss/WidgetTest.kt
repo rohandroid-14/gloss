@@ -122,6 +122,16 @@ class WidgetTest {
     }
 
     @Test
+    fun longWordShrinksInsteadOfBreaking() {
+        val density = app.resources.displayMetrics.density
+        for (fontScale in listOf(1f, 2f)) {
+            val context = app.createConfigurationContext(Configuration(app.resources.configuration).also { it.fontScale = fontScale })
+            val image = wordImage(context, "perspicacious", (148 * density).toInt(), (120 * density).toInt(), 40f)
+            assertTrue("one line at font $fontScale: ${image.height / density} dp high", image.height < 45 * density)
+        }
+    }
+
+    @Test
     fun sameWordAllDayAndAcrossRestarts() = runBlocking {
         assertNull(app.wordOfTheDay())
         app.words.add(NewWord("pending", emptyList()))

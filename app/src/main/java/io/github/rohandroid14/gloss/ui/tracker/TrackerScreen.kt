@@ -56,7 +56,13 @@ fun TrackerScreen(app: GlossApp, go: (String) -> Unit, contentPadding: PaddingVa
 /** [stats] is null while loading. */
 @Composable
 internal fun Tracker(stats: Stats?, onAdd: () -> Unit, contentPadding: PaddingValues) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding()) // Outside the scrolling part, so nothing runs under the clock.
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = contentPadding.calculateBottomPadding()),
+    ) {
         SectionHeader { if (stats != null && stats.streak > 0) Pill("${stats.streak} day streak") }
         Text(
             "Your reading,\nin words",
@@ -99,7 +105,6 @@ private fun AddedBlock(stats: Stats) = Block(Gloss.colors.pink) {
             Span.MONTHS -> "in the last ${added.size} months"
         },
     )
-    Spacer(Modifier.height(14.dp))
     AddedChart(added, span, stats.today)
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -129,7 +134,7 @@ private fun AddedBlock(stats: Stats) = Block(Gloss.colors.pink) {
 
 @Composable
 private fun ProgressBlock(stats: Stats) = Block(Gloss.colors.lilac) {
-    Figure(stats.memorized, "memorized, ${stats.learning} learning, ${stats.new} new")
+    Figure(stats.memorized, "memorized, ${stats.learning}\u00A0learning, ${stats.new}\u00A0new")
     if (stats.reviewsThisWeek > 0) {
         Text(
             "${stats.reviewsThisWeek} ${if (stats.reviewsThisWeek == 1) "review" else "reviews"} this week",
@@ -176,15 +181,15 @@ private fun Block(color: Color, content: @Composable ColumnScope.() -> Unit) =
 
 internal fun words(count: Int) = if (count == 1) "word" else "words"
 
-/** For example "12 from books, 3 from articles, 1 without a source". */
+/** For example "12 from books, 3 from articles, 1 without a source". A number stays on one line with its next word. */
 internal fun typesSentence(types: List<Pair<SourceType?, Int>>): String = types.joinToString(", ") { (type, count) ->
     val one = count == 1
     when (type) {
-        null -> "$count without a source"
-        SourceType.BOOK -> "$count from ${if (one) "a book" else "books"}"
-        SourceType.ARTICLE -> "$count from ${if (one) "an article" else "articles"}"
-        SourceType.VIDEO -> "$count from ${if (one) "a video" else "videos"}"
-        SourceType.PODCAST -> "$count from ${if (one) "a podcast" else "podcasts"}"
-        SourceType.OTHER -> "$count from elsewhere"
+        null -> "$count\u00A0without a source"
+        SourceType.BOOK -> "$count\u00A0from ${if (one) "a book" else "books"}"
+        SourceType.ARTICLE -> "$count\u00A0from ${if (one) "an article" else "articles"}"
+        SourceType.VIDEO -> "$count\u00A0from ${if (one) "a video" else "videos"}"
+        SourceType.PODCAST -> "$count\u00A0from ${if (one) "a podcast" else "podcasts"}"
+        SourceType.OTHER -> "$count\u00A0from elsewhere"
     }
 }
