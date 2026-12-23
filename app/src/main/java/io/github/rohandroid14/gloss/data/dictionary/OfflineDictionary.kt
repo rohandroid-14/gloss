@@ -8,15 +8,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-data class Match(val word: String, val entries: List<DictionaryEntry>)
-
 /** Read-only lookups in the dictionary file that ships inside the app. */
-class OfflineDictionary(private val context: Context) {
+class OfflineDictionary(private val context: Context) : Dictionary {
     private val lock = Mutex()
     private var db: SQLiteDatabase? = null
 
-    /** Words starting with [text], the exact word first. */
-    suspend fun search(text: String, limit: Int = 6): List<Match> = withContext(Dispatchers.IO) {
+    override suspend fun search(text: String, limit: Int): List<Match> = withContext(Dispatchers.IO) {
         val key = dictionaryKey(text)
         if (key.isEmpty()) return@withContext emptyList()
         val keys = open().rawQuery(
@@ -26,7 +23,7 @@ class OfflineDictionary(private val context: Context) {
         keys.mapNotNull { lookup(it) }
     }
 
-    suspend fun lookup(text: String): Match? = withContext(Dispatchers.IO) {
+    override suspend fun lookup(text: String): Match? = withContext(Dispatchers.IO) {
         open().rawQuery(
             "SELECT word, pos, data FROM entry WHERE key = ? ORDER BY id",
             arrayOf(dictionaryKey(text)),
@@ -41,6 +38,10 @@ class OfflineDictionary(private val context: Context) {
             word?.let { Match(it, entries) }
         }
     }
+
+    override suspend fun closest(text: String, limit: Int): List<Match> = search(text, limit)
+
+    override suspend fun random(partOfSpeech: String, count: Int, excludingKeys: Set<String>): List<Match> = emptyList()
 
     private suspend fun open(): SQLiteDatabase = lock.withLock {
         db ?: SQLiteDatabase.openDatabase(unpack().path, null, SQLiteDatabase.OPEN_READONLY).also { db = it }

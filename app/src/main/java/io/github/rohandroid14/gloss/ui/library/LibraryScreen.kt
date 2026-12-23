@@ -16,24 +16,31 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.rohandroid14.gloss.GlossApp
 import io.github.rohandroid14.gloss.data.db.Word
+import io.github.rohandroid14.gloss.ui.Routes
+import io.github.rohandroid14.gloss.ui.components.BarButton
 import io.github.rohandroid14.gloss.ui.components.FittedWord
-import io.github.rohandroid14.gloss.ui.components.Logo
-import io.github.rohandroid14.gloss.ui.theme.GlossColors
+import io.github.rohandroid14.gloss.ui.components.GlossIcons
+import io.github.rohandroid14.gloss.ui.components.SectionHeader
+import io.github.rohandroid14.gloss.ui.theme.Gloss
 import io.github.rohandroid14.gloss.ui.theme.GlossType
 
-/** [words] is null while the library is still loading, so the empty message never flashes. */
 @Composable
-fun LibraryScreen(words: List<Word>?, onOpen: (Long) -> Unit, contentPadding: PaddingValues) {
+fun LibraryScreen(app: GlossApp, go: (String) -> Unit, contentPadding: PaddingValues) {
+    val loaded by app.words.all.collectAsStateWithLifecycle<List<Word>?>(null)
+    val words = loaded // null while loading, so the empty message never flashes
+    val onOpen = { id: Long -> go(Routes.word(id)) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
         item {
-            Column(Modifier.padding(start = 26.dp, end = 26.dp, top = 14.dp, bottom = 18.dp)) {
-                Logo()
-                Spacer(Modifier.height(20.dp))
+            SectionHeader { BarButton(GlossIcons.Settings, "Settings", { go(Routes.SETTINGS) }) }
+            Column(Modifier.padding(start = 26.dp, end = 26.dp, top = 20.dp, bottom = 18.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text("Library", Modifier.weight(1f), style = GlossType.Title)
                     if (words != null) {
@@ -45,7 +52,7 @@ fun LibraryScreen(words: List<Word>?, onOpen: (Long) -> Unit, contentPadding: Pa
         if (words == null) return@LazyColumn
         if (words.isEmpty()) {
             item {
-                Column(Modifier.fillMaxWidth().background(GlossColors.Lilac).padding(26.dp)) {
+                Column(Modifier.fillMaxWidth().background(Gloss.colors.lilac).padding(26.dp)) {
                     Spacer(Modifier.height(70.dp))
                     Text("Met a new word?", style = GlossType.Title)
                     Spacer(Modifier.height(10.dp))
@@ -62,7 +69,7 @@ fun LibraryScreen(words: List<Word>?, onOpen: (Long) -> Unit, contentPadding: Pa
 @Composable
 private fun LatestWord(word: Word, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(GlossColors.Lilac).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().background(Gloss.colors.lilac).clickable(onClick = onClick)
             .padding(horizontal = 26.dp, vertical = 18.dp),
     ) {
         Text("Latest", style = GlossType.Label)
@@ -79,7 +86,7 @@ private fun WordRow(word: Word, onClick: () -> Unit) {
             Row {
                 FittedWord(word.term, Modifier.weight(1f).alignByBaseline(), GlossType.Word)
                 Text(
-                    word.source,
+                    word.sourceTitle,
                     Modifier.padding(start = 12.dp).widthIn(max = 130.dp).alignByBaseline(),
                     style = GlossType.Small,
                     maxLines = 1,
@@ -88,6 +95,6 @@ private fun WordRow(word: Word, onClick: () -> Unit) {
             }
             Text(word.meaning, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        HorizontalDivider(thickness = 1.5.dp, color = GlossColors.Ink)
+        HorizontalDivider(thickness = 1.5.dp, color = Gloss.colors.ink)
     }
 }

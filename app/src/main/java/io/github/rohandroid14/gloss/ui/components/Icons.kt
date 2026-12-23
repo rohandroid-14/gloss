@@ -18,6 +18,13 @@ object GlossIcons {
     val Close = icon("M5 5l14 14M19 5L5 19")
     val Back = icon("M21 12H3M9 6l-6 6 6 6")
 
+    val Forward = icon("M3 12h18M15 6l6 6-6 6")
+    val Sound = icon("M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11")
+    val Search = icon("M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M16 16l5 5")
+    val Check = icon("M4 12l5 6L20 6")
+    val Delete = icon("M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14")
+    val Settings = icon("M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0")
+
     private fun icon(path: String) = ImageVector.Builder(
         defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
     ).addPath(

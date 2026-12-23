@@ -4,13 +4,13 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.rohandroid14.gloss.data.NewWord
 import io.github.rohandroid14.gloss.data.WordRepository
 import io.github.rohandroid14.gloss.data.db.GlossDatabase
 import io.github.rohandroid14.gloss.data.dictionary.OfflineDictionary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,8 +36,8 @@ class DictionaryAndLibraryTest {
         val words = WordRepository(db.words())
         val entries = dictionary.lookup("halcyon")!!.entries
 
-        assertTrue(words.add("halcyon", entries, "Article", "first"))
-        assertFalse(words.add("Halcyon", entries, "Book", "second"))
+        assertTrue(words.add(NewWord("halcyon", entries, note = "first")) != null)
+        assertNull(words.add(NewWord("Halcyon", entries, note = "second")))
 
         val saved = words.all.first().single()
         assertEquals("first", saved.note)

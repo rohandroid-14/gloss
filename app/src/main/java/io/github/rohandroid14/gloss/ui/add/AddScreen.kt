@@ -41,14 +41,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.rohandroid14.gloss.GlossApp
 import io.github.rohandroid14.gloss.data.dictionary.Match
 import io.github.rohandroid14.gloss.ui.components.BarButton
 import io.github.rohandroid14.gloss.ui.components.GlossIcons
-import io.github.rohandroid14.gloss.ui.theme.GlossColors
+import io.github.rohandroid14.gloss.ui.theme.Gloss
 import io.github.rohandroid14.gloss.ui.theme.GlossType
 
 @Composable
-fun AddScreen(model: AddViewModel, onClose: () -> Unit, onOpen: (Long) -> Unit) {
+fun AddScreen(app: GlossApp, onClose: () -> Unit, onOpen: (Long) -> Unit) {
+    val model = viewModel { AddViewModel(app.dictionary, app.words) }
     val state by model.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -60,7 +63,7 @@ fun AddScreen(model: AddViewModel, onClose: () -> Unit, onOpen: (Long) -> Unit) 
         model.choose(match)
     }
 
-    Column(Modifier.fillMaxSize().background(GlossColors.Green).safeDrawingPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().background(Gloss.colors.green).safeDrawingPadding().imePadding()) {
         BarButton(GlossIcons.Close, "Close", onClose, Modifier.padding(start = 14.dp, top = 4.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 26.dp)) {
             Spacer(Modifier.height(28.dp))
@@ -75,7 +78,7 @@ fun AddScreen(model: AddViewModel, onClose: () -> Unit, onOpen: (Long) -> Unit) 
                 capitalization = KeyboardCapitalization.None,
                 onDone = { state.matches.firstOrNull()?.let(::choose) },
             )
-            HorizontalDivider(thickness = 1.5.dp, color = GlossColors.Ink)
+            HorizontalDivider(thickness = 1.5.dp, color = Gloss.colors.ink)
             val chosen = state.chosen
             when {
                 chosen != null -> Details(chosen, state, model)
@@ -118,7 +121,7 @@ private fun MatchRow(match: Match, onClick: () -> Unit) {
                 textAlign = TextAlign.End,
             )
         }
-        HorizontalDivider(thickness = 1.5.dp, color = GlossColors.Ink)
+        HorizontalDivider(thickness = 1.5.dp, color = Gloss.colors.ink)
     }
 }
 
@@ -133,11 +136,11 @@ private fun ColumnScope.Details(chosen: Match, state: AddState, model: AddViewMo
     }
     Text("Where did you meet it?", style = GlossType.Label)
     Field(state.source, model::source, "Book, article, video", "Source", GlossType.Large)
-    HorizontalDivider(color = GlossColors.Ink)
+    HorizontalDivider(color = Gloss.colors.ink)
     Spacer(Modifier.height(18.dp))
     Text("What was happening?", style = GlossType.Label)
     Field(state.note, model::note, "A note to remember it by", "Note", GlossType.Large, singleLine = false)
-    HorizontalDivider(color = GlossColors.Ink)
+    HorizontalDivider(color = Gloss.colors.ink)
 }
 
 @Composable
@@ -156,9 +159,9 @@ private fun Field(
         value = value,
         onValueChange = onChange,
         modifier = modifier.fillMaxWidth().padding(vertical = 8.dp).semantics { contentDescription = label },
-        textStyle = style.copy(color = GlossColors.Ink),
+        textStyle = style.copy(color = Gloss.colors.ink),
         singleLine = singleLine,
-        cursorBrush = SolidColor(GlossColors.Ink),
+        cursorBrush = SolidColor(Gloss.colors.ink),
         keyboardOptions = KeyboardOptions(
             capitalization = capitalization,
             imeAction = if (onDone != null) ImeAction.Search else ImeAction.Default,
@@ -166,7 +169,7 @@ private fun Field(
         keyboardActions = KeyboardActions(onSearch = { onDone?.invoke() }),
         decorationBox = { input ->
             Box {
-                if (value.isEmpty()) Text(hint, style = style, color = GlossColors.Ink.copy(alpha = 0.55f), maxLines = 1)
+                if (value.isEmpty()) Text(hint, style = style, color = Gloss.colors.ink.copy(alpha = 0.55f), maxLines = 1)
                 input()
             }
         },

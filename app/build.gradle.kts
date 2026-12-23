@@ -63,8 +63,11 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
+    implementation(libs.glance.appwidget)
+    implementation(libs.work.runtime)
 
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test)
     androidTestImplementation(libs.androidx.junit)
@@ -72,5 +75,6 @@ dependencies {
     // Compose tests pull in an older Espresso that cannot run on Android 17.
     androidTestImplementation(libs.espresso)
     androidTestImplementation(libs.coroutines.test)
+    androidTestImplementation(libs.work.testing)
     debugImplementation(libs.compose.ui.test.manifest)
 }

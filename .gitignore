@@ -10,6 +10,7 @@ keystore.properties
 *.apk
 *.aab
 __pycache__/
+.claude/
 # Generated from the scripts next to them
 design/mockups/src/*.html
 # Other people's artwork and the private brief stay on this PC

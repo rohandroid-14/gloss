@@ -2,9 +2,10 @@ package io.github.rohandroid14.gloss.ui.add
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.rohandroid14.gloss.data.NewWord
 import io.github.rohandroid14.gloss.data.WordRepository
+import io.github.rohandroid14.gloss.data.dictionary.Dictionary
 import io.github.rohandroid14.gloss.data.dictionary.Match
-import io.github.rohandroid14.gloss.data.dictionary.OfflineDictionary
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +26,7 @@ data class AddState(
 )
 
 class AddViewModel(
-    private val dictionary: OfflineDictionary,
+    private val dictionary: Dictionary,
     private val words: WordRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AddState())
@@ -60,7 +61,7 @@ class AddViewModel(
         if (saving) return
         saving = true
         viewModelScope.launch {
-            words.add(match.word, match.entries, current.source, current.note)
+            words.add(NewWord(match.word, match.entries, sourceTitle = current.source, note = current.note))
             _state.update { it.copy(saved = true) }
         }
     }
