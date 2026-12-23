@@ -1,0 +1,17 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+*.jks
+*.keystore
+keystore.properties
+*.apk
+*.aab
+__pycache__/
+# Generated from the scripts next to them
+design/mockups/src/*.html
+# Other people's artwork and the private brief stay on this PC
+reference-folder/
+app_idea.md
