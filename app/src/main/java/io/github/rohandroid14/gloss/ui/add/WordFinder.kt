@@ -34,6 +34,15 @@ class WordFinder(private val dictionary: Dictionary, private val limit: Int = 6)
         return Found(word, best?.second, matches.distinctWords())
     }
 
+    /** For correcting a spelling, where the reader may say the word or its letters. */
+    suspend fun corrected(alternatives: List<String>): Found? {
+        val said = heard(alternatives)
+        if (said?.exact != null) return said
+        val spelled = heard(alternatives, spelling = true)
+        val letters = alternatives.firstOrNull().orEmpty().trim().contains(' ')
+        return if (spelled != null && (spelled.exact != null || letters)) spelled else said
+    }
+
     private suspend fun similar(word: String) = if (word.length < 3) emptyList() else dictionary.closest(word, limit)
 
     private fun List<Match>.distinctWords() = distinctBy { dictionaryKey(it.word) }.take(limit)

@@ -99,7 +99,14 @@ fun GlossNavigation(app: GlossApp, requested: String?, onRequestHandled: () -> U
                 )
             }
             composable("word/{id}", idArgument) { WordCardScreen(app, it.wordId, go, back) }
-            composable("word/{id}/edit", idArgument) { EditWordScreen(app, it.wordId, back) }
+            composable("word/{id}/edit", idArgument) {
+                EditWordScreen(
+                    app = app,
+                    id = it.wordId,
+                    onBack = back,
+                    onOpen = { id -> nav.navigate(Routes.word(id)) { popUpTo("word/{id}/edit") { inclusive = true } } },
+                )
+            }
         }
         if (tab != null) {
             Dock(

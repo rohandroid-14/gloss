@@ -59,6 +59,7 @@ class FakeWordDao(vararg start: Word) : WordDao {
     }
 
     override suspend fun update(word: Word) {
+        check(stored.value.none { it.key == word.key && it.id != word.id }) { "Two words with the key ${word.key}" }
         stored.value = stored.value.map { if (it.id == word.id) word else it }
     }
 

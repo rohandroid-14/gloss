@@ -61,6 +61,18 @@ interface WordDao {
         if (review != null) insert(review)
     }
 
+    /**
+     * Like [change], for an edit that gives the word another [key]. When a different word already has that key,
+     * nothing is written and its id is returned.
+     */
+    @Transaction
+    suspend fun changeKey(id: Long, key: String, edit: (Word) -> Word): Long? {
+        val holder = findByKey(key)
+        if (holder != null && holder.id != id) return holder.id
+        change(id, edit = edit)
+        return null
+    }
+
     @Query("DELETE FROM review WHERE id = :id")
     suspend fun deleteReview(id: Long)
 
