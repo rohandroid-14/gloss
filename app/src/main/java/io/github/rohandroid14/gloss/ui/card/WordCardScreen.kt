@@ -28,12 +28,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rohandroid14.gloss.GlossApp
 import io.github.rohandroid14.gloss.data.db.SourceType
 import io.github.rohandroid14.gloss.data.db.Word
+import io.github.rohandroid14.gloss.data.dictionary.UnknownWords
 import io.github.rohandroid14.gloss.domain.addedText
 import io.github.rohandroid14.gloss.domain.nextReviewText
 import io.github.rohandroid14.gloss.ui.Routes
@@ -87,7 +89,7 @@ private fun Card(word: Word, now: Long, onBack: () -> Unit, onEdit: () -> Unit, 
     Column(Modifier.fillMaxSize().background(Gloss.colors.pink).verticalScroll(rememberScrollState())) {
         Top(word, onBack, onEdit, onSpeak)
         Column(Modifier.fillMaxWidth().background(Gloss.colors.background).sideInsets().padding(horizontal = 26.dp)) {
-            if (word.definitionPending || word.entries.isEmpty()) Pending() else Meanings(word)
+            if (word.definitionPending || word.entries.isEmpty()) Pending(word) else Meanings(word)
             if (word.examples.isNotEmpty()) {
                 Section("Your own sentences") { word.examples.forEach { Text(it, Modifier.padding(top = 4.dp)) } }
             }
@@ -129,10 +131,13 @@ private fun Top(word: Word, onBack: () -> Unit, onEdit: () -> Unit, onSpeak: () 
 }
 
 @Composable
-private fun Pending() {
+private fun Pending(word: Word) {
+    val context = LocalContext.current
+    val searched = remember(word) { word.key in UnknownWords(context).all() }
     Text("No meaning yet", Modifier.padding(top = 20.dp), style = GlossType.Large)
     Text(
-        "Gloss hasn’t found this word yet. It will look for the meaning when you’re online.",
+        if (searched) "Gloss looked in its dictionary and online, and didn’t find this word. If the spelling is wrong, tap Edit."
+        else "Gloss hasn’t found this word yet. It will look for the meaning when you’re online.",
         Modifier.padding(top = 6.dp, bottom = 20.dp),
     )
 }

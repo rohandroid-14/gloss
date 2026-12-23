@@ -37,8 +37,9 @@ class WiktionaryApi(
     private fun CoroutineScope.ask(text: String): OnlineResult {
         val word = cleanWord(text)
         return try {
-            // The service tells upper and lower case apart.
-            val answer = listOf(word, word.lowercase(Locale.ROOT)).filter { it.isNotEmpty() }.distinct()
+            // The service tells upper and lower case apart, and knows names only with a capital: Sisyphus.
+            val lower = word.lowercase(Locale.ROOT)
+            val answer = listOf(word, lower, lower.replaceFirstChar { it.titlecase(Locale.ROOT) }).filter { it.isNotEmpty() }.distinct()
                 .firstNotNullOfOrNull { spelling ->
                     ensureActive()
                     request(spelling).takeIf { it.known }

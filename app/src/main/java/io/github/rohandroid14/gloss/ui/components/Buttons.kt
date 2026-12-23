@@ -86,6 +86,7 @@ fun Suggestion(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
             .heightIn(min = 48.dp)
             .clip(CircleShape)
             .background(Gloss.colors.surface)
+            .border(1.dp, Gloss.colors.muted, CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,

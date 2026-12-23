@@ -38,7 +38,7 @@ fun QuizScreen(app: GlossApp, go: (String) -> Unit, contentPadding: PaddingValue
             color = Gloss.colors.green,
             contentPadding = contentPadding,
             heading = "Waiting for definitions",
-            text = pendingText(overview.pending) + " The quiz starts once they are found.",
+            text = pendingText(overview.pending) + " The quiz starts once Gloss has found one.",
             action = "Browse words",
             onAction = { go(Routes.BROWSE) },
         )

@@ -58,6 +58,12 @@ class WiktionaryApiTest {
     }
 
     @Test
+    fun namesAreFoundWithoutTheirCapital() = runTest {
+        api("Sisyphus" to "petrichor").find("sisyphus")
+        assertEquals(listOf("sisyphus", "Sisyphus"), requests)
+    }
+
+    @Test
     fun crossReferencesAreNotDefinitions() = runTest {
         val entry = api("obfuscated" to "obfuscated").find("obfuscated").entries.single()
         assertEquals("adjective", entry.partOfSpeech)

@@ -44,7 +44,7 @@ fun FlashcardsScreen(app: GlossApp, go: (String) -> Unit, contentPadding: Paddin
             color = Gloss.colors.lilac,
             contentPadding = contentPadding,
             heading = "Waiting for definitions",
-            text = pendingText(overview.pending) + " Review starts once they are found.",
+            text = pendingText(overview.pending) + " Review starts once Gloss has found one.",
             action = "Browse words",
             onAction = { go(Routes.BROWSE) },
         )
@@ -105,5 +105,5 @@ private fun Pending(pending: Int) {
 }
 
 fun pendingText(pending: Int): String =
-    if (pending == 1) "1 word gets its definition when you are online."
-    else "$pending words get their definitions when you are online."
+    if (pending == 1) "1 word has no meaning yet."
+    else "$pending words have no meaning yet."
