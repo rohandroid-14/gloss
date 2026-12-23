@@ -46,6 +46,11 @@ android {
     }
     buildFeatures { compose = true }
     androidResources { localeFilters += "en" }
+
+    // The full dictionary is too large for git. Without it the app gets the small sample. See tools/build_dictionary.py.
+    val dictionary = listOf("dictionary/full", "dictionary/sample").first { file("$it/dictionary.db").exists() }
+    sourceSets.getByName("main").assets.directories += dictionary
+    sourceSets.getByName("androidTest").assets.directories += "dictionary/sample"
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }

@@ -1,0 +1,89 @@
+{
+ "word": "obfuscated",
+ "entries": [
+  {
+   "language": {
+    "code": "en",
+    "name": "English"
+   },
+   "partOfSpeech": "verb",
+   "pronunciations": [],
+   "forms": [],
+   "senses": [
+    {
+     "definition": "simple past and past participle of obfuscate",
+     "tags": [
+      "form of",
+      "participle",
+      "past"
+     ],
+     "examples": [],
+     "quotes": [],
+     "synonyms": [],
+     "antonyms": [],
+     "subsenses": []
+    }
+   ],
+   "synonyms": [],
+   "antonyms": []
+  },
+  {
+   "language": {
+    "code": "en",
+    "name": "English"
+   },
+   "partOfSpeech": "adjective",
+   "pronunciations": [],
+   "forms": [
+    {
+     "word": "more obfuscated",
+     "tags": [
+      "comparative"
+     ]
+    },
+    {
+     "word": "most obfuscated",
+     "tags": [
+      "superlative"
+     ]
+    }
+   ],
+   "senses": [
+    {
+     "definition": "Having undergone obfuscation.",
+     "tags": [],
+     "examples": [],
+     "quotes": [],
+     "synonyms": [],
+     "antonyms": [],
+     "subsenses": []
+    },
+    {
+     "definition": "(archaic, slang) Drunk.",
+     "tags": [
+      "archaic",
+      "slang"
+     ],
+     "examples": [],
+     "quotes": [],
+     "synonyms": [],
+     "antonyms": [],
+     "subsenses": []
+    }
+   ],
+   "synonyms": [
+    "covert",
+    "hidden",
+    "drunk"
+   ],
+   "antonyms": []
+  }
+ ],
+ "source": {
+  "url": "https://en.wiktionary.org/wiki/obfuscated",
+  "license": {
+   "name": "CC BY-SA 4.0",
+   "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  }
+ }
+}

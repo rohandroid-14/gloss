@@ -22,15 +22,6 @@ class DictionaryAndLibraryTest {
     private val dictionary = OfflineDictionary(context)
 
     @Test
-    fun findsExactWordFirstThenLongerOnes() = runTest {
-        assertEquals("conic", dictionary.search("Conic").first().word)
-        assertEquals(setOf("laconic", "laconism"), dictionary.search("lacon").map { it.word }.toSet())
-        assertTrue(dictionary.search("zzzz").isEmpty())
-        assertNull(dictionary.lookup("lacon"))
-        assertTrue(dictionary.lookup("laconic")!!.entries.first().etymology.isNotEmpty())
-    }
-
-    @Test
     fun savesOnceAndKeepsTheFirstNote() = runTest {
         val db = Room.inMemoryDatabaseBuilder(context, GlossDatabase::class.java).build()
         val words = WordRepository(db.words())

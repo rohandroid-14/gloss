@@ -10,6 +10,7 @@ sonder
 limerence
 perspicacious
 obfuscate
+obfuscated
 ineffable
 quixotic
 serendipity
@@ -28,3 +29,37 @@ recalcitrant
 sanguine
 taciturn
 verbose
+run
+ran
+running
+leave
+left
+color
+colour
+coloured
+colored
+gray
+grey
+déjà vu
+kick the bucket
+well-being
+ad hoc
+hot dog
+river
+window
+garden
+kitchen
+bridge
+teacher
+mirror
+forest
+candle
+borrow
+whisper
+gather
+wander
+narrow
+gentle
+honest
+quickly
+bastard

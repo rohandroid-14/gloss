@@ -33,7 +33,13 @@ Release builds are signed only when `~/.gloss-signing/keystore.properties` exist
 
 ## Dictionary
 
-`tools/build_dictionary.py` creates `app/src/main/assets/dictionary.db`.
+The repository contains a small sample, `app/dictionary/sample/dictionary.db`, so that a fresh clone builds and its tests pass. The full dictionary (about 88 MB, 358,000 headwords) is too large for GitHub. To build the app with it, create it once:
+
+```
+python tools/build_dictionary.py --full --work <temporary folder> --out app/dictionary/full/dictionary.db
+```
+
+This downloads about 530 MB. Git ignores the result, and Gradle uses it whenever it is there. `python -m unittest discover tools` tests the script.
 
 Definitions come from [Wiktionary](https://en.wiktionary.org), extracted by [kaikki.org](https://kaikki.org), and are available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Gloss shortens entries and leaves some out.
 
