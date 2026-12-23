@@ -79,4 +79,11 @@ class WordRepository(private val dao: WordDao, val now: () -> Long = System::cur
             if (reschedule) word.copy(schedule = ReviewScheduler.next(word.schedule, rating, time)) else word
         }
     }
+
+    /**
+     * Takes back the review made at [reviewedAt] and returns the word to [schedule], as it was before.
+     * Does nothing and returns false when the word has been reviewed again since.
+     */
+    suspend fun undoReview(id: Long, reviewedAt: Long, schedule: Schedule): Boolean =
+        dao.undoReview(id, reviewedAt, schedule)
 }
