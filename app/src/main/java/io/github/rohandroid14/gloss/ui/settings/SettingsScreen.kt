@@ -73,7 +73,7 @@ fun SettingsScreen(app: GlossApp, onBack: () -> Unit) {
     Page("Settings", onBack) {
         BackupBlock(app, model)
         WidgetBlock()
-        AboutBlock { licence = it }
+        AboutBlock(app.dictionary) { licence = it }
     }
 }
 

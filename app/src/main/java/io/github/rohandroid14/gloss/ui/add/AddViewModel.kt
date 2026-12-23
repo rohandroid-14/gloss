@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.rohandroid14.gloss.data.NewWord
 import io.github.rohandroid14.gloss.data.WordRepository
 import io.github.rohandroid14.gloss.data.dictionary.Dictionary
+import io.github.rohandroid14.gloss.data.dictionary.DictionaryUnavailableException
 import io.github.rohandroid14.gloss.data.dictionary.Match
 import io.github.rohandroid14.gloss.data.dictionary.OnlineDictionary
 import io.github.rohandroid14.gloss.data.dictionary.OnlineResult
@@ -54,6 +55,7 @@ data class AddState(
     /** Set when the chosen word is already in the library. */
     val existingId: Long? = null,
     val online: OnlineSearch = OnlineSearch.NOT_ASKED,
+    val dictionaryProblem: DictionaryUnavailableException? = null,
     val entryIndex: Int = 0,
     val senseIndex: Int = 0,
     val form: WordForm = WordForm(),
@@ -107,17 +109,26 @@ class AddViewModel(
     fun type(text: String) {
         dictation.cancel()
         change { it.copy(typing = true, query = text, searched = false).unchosen() }
-        look {
-            val found = finder.typed(text)
-            val exact = found.exact?.takeIf { dictionaryKey(it.word) == dictionaryKey(text) }
-            change { it.copy(matches = found.matches, searched = text.isNotBlank()) }
-            if (exact != null) pick(exact, settled = false)
-        }
+        look { find(text) }
+    }
+
+    /** Searches again after the dictionary could not be opened. */
+    fun retryDictionary() {
+        change { it.unchosen() }
+        look { find(_state.value.query) }
+    }
+
+    private suspend fun find(text: String) {
+        val found = finder.typed(text)
+        val exact = found.exact?.takeIf { dictionaryKey(it.word) == dictionaryKey(text) }
+        change { it.copy(matches = found.matches, searched = text.isNotBlank()) }
+        if (exact != null) pick(exact, settled = false)
     }
 
     private fun heard(target: AddTarget, alternatives: List<String>) {
         if (target is AddTarget.Form) return form { withSpoken(target.field, alternatives.first()) }
-        look {
+        val spoken = alternatives.first().takeIf { target == AddTarget.Word }
+        look(spoken) {
             val found = finder.heard(alternatives, spelling = target == AddTarget.Spelling) ?: return@look
             change {
                 it.copy(query = found.word, matches = found.matches, searched = true).unchosen()
@@ -204,9 +215,19 @@ class AddViewModel(
 
     override fun onCleared() = dictation.release()
 
-    private fun look(block: suspend () -> Unit) {
+    /** Runs one search at a time. [spoken] is the word to keep if the dictionary cannot be opened. */
+    private fun look(spoken: String? = null, block: suspend () -> Unit) {
         search?.cancel()
-        search = viewModelScope.launch { block() }
+        change { it.copy(dictionaryProblem = null) }
+        search = viewModelScope.launch {
+            try {
+                block()
+            } catch (problem: DictionaryUnavailableException) {
+                change { it.copy(query = spoken ?: it.query, matches = emptyList(), dictionaryProblem = problem) }
+                val term = _state.value.query.trim()
+                if (dictionaryKey(term).isNotEmpty()) pick(Match(term, emptyList()), settled = false)
+            }
+        }
     }
 
     private inline fun change(edit: (AddState) -> AddState) {

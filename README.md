@@ -10,11 +10,14 @@ A *gloss* is a short note in a book's margin that explains a difficult word.
   <img src="docs/screenshots/card.png" width="240" alt="Word card">
 </p>
 
-## Status
+## What it does
 
-Early preview. You can type a word, look it up offline, save it with a source and a note, and read its card. The dictionary is a 30-word sample.
-
-Still to come: the full offline dictionary, voice input, flashcards, quiz, tracker, word of the day widget, and backup.
+- **Add a word** by saying, spelling or typing it. Gloss finds the meaning in its offline dictionary of about 358,000 words.
+- **Keep the context:** the meaning you met, the book or article, a note, and your own sentences.
+- **Remember it** with flashcards and quizzes that bring words back just before you forget them.
+- **See how much you read** in the tracker, which counts the words you add.
+- **Word of the day** from your own library, on your home screen.
+- **Back up** everything to a file and bring it back on another phone.
 
 Gloss has no accounts, no ads and no AI features. Your words stay on your phone.
 

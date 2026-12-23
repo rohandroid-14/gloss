@@ -24,16 +24,15 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.rohandroid14.gloss.R
+import io.github.rohandroid14.gloss.data.dictionary.Dictionary
 import io.github.rohandroid14.gloss.ui.theme.Gloss
 import io.github.rohandroid14.gloss.ui.theme.GlossType
+import java.io.IOException
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-/**
- * When the offline dictionary's Wiktionary data was collected, for example "1 December 2026".
- * This is the only place to set it. Nothing is shown while it is null.
- */
-private val dictionaryDate: String? = null
 
 enum class Licence(val title: String, @param:RawRes val text: Int) {
     CASLON("Libre Caslon Display", R.raw.licence_caslon),
@@ -42,7 +41,8 @@ enum class Licence(val title: String, @param:RawRes val text: Int) {
 }
 
 @Composable
-internal fun AboutBlock(onLicence: (Licence) -> Unit) = Block("About Gloss", Gloss.colors.background) {
+internal fun AboutBlock(dictionary: Dictionary, onLicence: (Licence) -> Unit) = Block("About Gloss", Gloss.colors.background) {
+    val collected by produceState<String?>(null) { value = dictionary.collectedOn() }
     val context = LocalContext.current
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
     Text("Version $version")
@@ -66,7 +66,7 @@ internal fun AboutBlock(onLicence: (Licence) -> Unit) = Block("About Gloss", Glo
     Text(
         "From Wiktionary, by way of kaikki.org, under the Creative Commons licence CC BY-SA 4.0. " +
             "Gloss shortens entries and leaves some out." +
-            dictionaryDate?.let { " Collected on $it." }.orEmpty(),
+            collected?.let { " Collected on $it." }.orEmpty(),
     )
     Link("Wiktionary", "https://en.wiktionary.org")
     Link("kaikki.org", "https://kaikki.org")
@@ -84,6 +84,13 @@ internal fun AboutBlock(onLicence: (Licence) -> Unit) = Block("About Gloss", Glo
             "under the Apache License 2.0.",
     )
     TextLink("Apache License 2.0") { onLicence(Licence.APACHE) }
+}
+
+/** For example "1 October 2026"; null when it is not known. */
+private suspend fun Dictionary.collectedOn(): String? = try {
+    sourceDate()?.let { LocalDate.parse(it).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)) }
+} catch (_: IOException) {
+    null
 }
 
 @Composable

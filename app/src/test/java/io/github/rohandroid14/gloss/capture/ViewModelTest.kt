@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.rohandroid14.gloss.data.WordRepository
 import io.github.rohandroid14.gloss.data.db.SourceType
 import io.github.rohandroid14.gloss.data.dictionary.Match
+import io.github.rohandroid14.gloss.data.dictionary.Dictionary
+import io.github.rohandroid14.gloss.data.dictionary.DictionaryUnavailableException
 import io.github.rohandroid14.gloss.data.dictionary.OnlineDictionary
 import io.github.rohandroid14.gloss.data.dictionary.OnlineResult
 import io.github.rohandroid14.gloss.domain.LibraryQuery
@@ -15,6 +17,7 @@ import io.github.rohandroid14.gloss.speech.SpeechProblem
 import io.github.rohandroid14.gloss.ui.add.AddTarget
 import io.github.rohandroid14.gloss.ui.add.AddViewModel
 import io.github.rohandroid14.gloss.ui.add.OnlineSearch
+import io.github.rohandroid14.gloss.ui.add.help
 import io.github.rohandroid14.gloss.ui.edit.EditViewModel
 import io.github.rohandroid14.gloss.ui.edit.FormField
 import io.github.rohandroid14.gloss.ui.edit.WordForm
@@ -79,6 +82,28 @@ class ViewModelTest {
         assertEquals("few words", saved.meaning)
         assertEquals(1_000L, saved.addedAt)
         assertTrue(asked.isEmpty())
+    }
+
+    @Test
+    fun aWordCanBeSavedWhileThePhoneIsTooFullForTheDictionary() = test {
+        var full = true
+        val broken = object : Dictionary by dictionary {
+            override suspend fun lookup(text: String) =
+                if (full) throw DictionaryUnavailableException(true, 95_500_000, null) else dictionary.lookup(text)
+        }
+        val model = AddViewModel(broken, online, words, speech, SavedStateHandle())
+        model.dictation.listen(AddTarget.Word)
+        speech.say("Laconic")
+        runCurrent()
+        assertTrue(model.state.value.dictionaryProblem!!.help().contains("96 MB"))
+        assertEquals("Laconic", model.state.value.chosen?.word)
+        assertTrue(model.state.value.canSave)
+
+        full = false
+        model.retryDictionary()
+        runCurrent()
+        assertNull(model.state.value.dictionaryProblem)
+        assertEquals("few words", model.state.value.chosen?.entries?.first()?.senses?.first()?.gloss)
     }
 
     @Test

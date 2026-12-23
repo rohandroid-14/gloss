@@ -117,6 +117,7 @@ fun AddScreen(app: GlossApp, onClose: () -> Unit, onOpen: (Long) -> Unit, tools:
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             if (state.typing) TypedWord(state, dictation, model) else SpokenWord(state, dictation, mic)
             Column(Modifier.padding(horizontal = 26.dp)) {
+                state.dictionaryProblem?.let { DictionaryProblem(it, model::retryDictionary) }
                 Matches(state, model::choose, model::lookUpOnline, model::reconsider)
                 if (state.chosen != null) Details(state, sources, dictation, model, mic, listen)
                 Spacer(Modifier.height(20.dp))
