@@ -11,6 +11,7 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Update
 import io.github.rohandroid14.gloss.data.dictionary.DictionaryEntry
+import io.github.rohandroid14.gloss.domain.Schedule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
 
@@ -58,6 +59,18 @@ interface WordDao {
     suspend fun change(id: Long, review: Review? = null, edit: (Word) -> Word) {
         update(edit(get(id) ?: return))
         if (review != null) insert(review)
+    }
+
+    @Query("DELETE FROM review WHERE id = :id")
+    suspend fun deleteReview(id: Long)
+
+    /** Removes the word's newest review, if it is the one made at [reviewedAt], and puts [schedule] back. */
+    @Transaction
+    suspend fun undoReview(wordId: Long, reviewedAt: Long, schedule: Schedule): Boolean {
+        val last = reviewsOf(wordId).maxByOrNull { it.id }?.takeIf { it.reviewedAt == reviewedAt } ?: return false
+        deleteReview(last.id)
+        change(wordId) { it.copy(schedule = schedule) }
+        return true
     }
 
     @Transaction

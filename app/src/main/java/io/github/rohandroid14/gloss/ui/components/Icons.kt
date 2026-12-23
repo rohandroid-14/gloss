@@ -24,6 +24,7 @@ object GlossIcons {
     val Check = icon("M4 12l5 6L20 6")
     val Delete = icon("M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14")
     val Settings = icon("M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0")
+    val Undo = icon("M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H8")
 
     private fun icon(path: String) = ImageVector.Builder(
         defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,

@@ -45,7 +45,7 @@ data class Word(
     val meaning: String get() = sense?.gloss.orEmpty()
     val state: LearningState get() = schedule.state
 
-    fun isDue(now: Long): Boolean = !definitionPending && schedule.dueAt <= now
+    fun isDue(now: Long): Boolean = !definitionPending && schedule.isDue(now)
 }
 
 enum class ReviewKind { FLASHCARD, QUIZ }
