@@ -10,6 +10,7 @@ import io.github.rohandroid14.gloss.data.dictionary.OnlineDictionary
 import io.github.rohandroid14.gloss.data.dictionary.PendingDefinitions
 import io.github.rohandroid14.gloss.data.dictionary.WiktionaryApi
 import io.github.rohandroid14.gloss.speech.Speaker
+import io.github.rohandroid14.gloss.ui.library.DeletedWords
 import io.github.rohandroid14.gloss.widget.WidgetRefresh
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,7 @@ class GlossApp : Application() {
     val dictionary: Dictionary by lazy { OfflineDictionary(this) }
     val online: OnlineDictionary by lazy { WiktionaryApi() }
     val speaker by lazy { Speaker(this) }
+    val trash by lazy { DeletedWords(words, scope) }
 
     override fun onCreate() {
         super.onCreate()

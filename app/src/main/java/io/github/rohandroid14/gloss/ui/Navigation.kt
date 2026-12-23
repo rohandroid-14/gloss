@@ -33,6 +33,7 @@ import io.github.rohandroid14.gloss.ui.flashcards.BrowseScreen
 import io.github.rohandroid14.gloss.ui.flashcards.FlashcardsScreen
 import io.github.rohandroid14.gloss.ui.flashcards.ReviewScreen
 import io.github.rohandroid14.gloss.ui.library.LibraryScreen
+import io.github.rohandroid14.gloss.ui.library.UndoDelete
 import io.github.rohandroid14.gloss.ui.quiz.QuizScreen
 import io.github.rohandroid14.gloss.ui.quiz.QuizSessionScreen
 import io.github.rohandroid14.gloss.ui.settings.SettingsScreen
@@ -108,6 +109,8 @@ fun GlossNavigation(app: GlossApp, requested: String?, onRequestHandled: () -> U
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
             )
         }
+        val undoBottom = if (tab != null) tabPadding.calculateBottomPadding() else insets.calculateBottomPadding() + 16.dp
+        UndoDelete(app.trash, Modifier.align(Alignment.BottomCenter).padding(bottom = undoBottom))
     }
 }
 

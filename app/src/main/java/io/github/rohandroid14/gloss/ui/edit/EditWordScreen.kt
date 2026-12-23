@@ -1,8 +1,106 @@
 package io.github.rohandroid14.gloss.ui.edit
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.rohandroid14.gloss.GlossApp
-import io.github.rohandroid14.gloss.ui.components.Placeholder
+import io.github.rohandroid14.gloss.speech.VoiceTools
+import io.github.rohandroid14.gloss.ui.components.BarButton
+import io.github.rohandroid14.gloss.ui.components.FittedWord
+import io.github.rohandroid14.gloss.ui.components.GlossIcons
+import io.github.rohandroid14.gloss.ui.components.PrimaryButton
+import io.github.rohandroid14.gloss.ui.components.Rule
+import io.github.rohandroid14.gloss.ui.theme.Gloss
+import io.github.rohandroid14.gloss.ui.theme.GlossType
 
 @Composable
-fun EditWordScreen(app: GlossApp, id: Long, onBack: () -> Unit) = Placeholder("Edit")
+fun EditWordScreen(app: GlossApp, id: Long, onBack: () -> Unit, tools: VoiceTools = VoiceTools()) {
+    val model = viewModel { EditViewModel(id, app.words, tools.speech(app), createSavedStateHandle()) }
+    val state by model.state.collectAsStateWithLifecycle()
+    val sources by model.sources.collectAsStateWithLifecycle()
+    val dictation by model.dictation.state.collectAsStateWithLifecycle()
+    val mic = tools.mic(model.dictation::answer)
+    val activity = LocalActivity.current
+    var leaving by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(state.done, state.missing) { if (state.done || state.missing) onBack() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (activity?.isChangingConfigurations != true) model.dictation.cancel() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (dictation.openSettings && mic.granted) model.dictation.cancel() }
+
+    val leave = { if (state.changed) leaving = true else onBack() }
+    BackHandler(enabled = state.changed && !state.done) { leaving = true }
+    if (leaving) {
+        DiscardDialog("Discard your changes?", "The word stays as it was.", { leaving = false }, {
+            leaving = false
+            onBack()
+        })
+    }
+
+    Column(Modifier.fillMaxSize().background(Gloss.colors.background).safeDrawingPadding().imePadding()) {
+        Row(Modifier.padding(start = 14.dp, top = 4.dp)) { BarButton(GlossIcons.Close, "Close", leave) }
+        val word = state.word ?: return@Column
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 26.dp)) {
+            Spacer(Modifier.height(12.dp))
+            Text("Edit", style = GlossType.Small)
+            FittedWord(word.term, style = GlossType.Title)
+            Rule(Modifier.padding(top = 14.dp, bottom = 20.dp))
+            if (word.entries.isEmpty()) {
+                Text("This word has no meaning yet. Gloss will look for it when you’re online.")
+            } else {
+                MeaningPicker(word.term, word.entries, state.meaning.entry, state.meaning.sense, model::meaning)
+            }
+            Rule(Modifier.padding(top = 20.dp, bottom = 20.dp))
+            WordFormFields(
+                form = state.form,
+                sources = sources,
+                voice = FormVoice(
+                    target = dictation.target,
+                    hearing = dictation.hearing,
+                    openSettings = settingsAction(dictation, mic::openSettings),
+                    listen = { field ->
+                        app.speaker.stop()
+                        if (mic.granted) model.dictation.listen(field)
+                        else {
+                            model.dictation.awaitPermission(field)
+                            mic.ask()
+                        }
+                    },
+                    finish = model.dictation::finish,
+                ),
+                onForm = { model.form(it) },
+                onRemoveExample = model::removeExample,
+            )
+            Spacer(Modifier.height(20.dp))
+        }
+        PrimaryButton(
+            "Save changes",
+            { if (state.changed) model.save() else onBack() },
+            Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 14.dp),
+        )
+    }
+}
