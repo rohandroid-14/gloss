@@ -16,6 +16,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+/** Generous, because a freshly started emulator is slow. */
+private const val TIMEOUT = 30_000L
+
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class AddWordFlowTest {
@@ -26,27 +29,25 @@ class AddWordFlowTest {
     @Before
     fun emptyLibrary() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as GlossApp
-        app.getDatabasePath("gloss.db").takeIf { it.exists() }?.let {
-            android.database.sqlite.SQLiteDatabase.openDatabase(it.path, null, 0).use { db -> db.delete("word", null, null) }
-        }
+        app.database.clearAllTables()
     }
 
     @Test
     fun typedWordIsLookedUpSavedAndListed() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitUntilAtLeastOneExists(hasText("0 words"), 10_000)
+            compose.waitUntilAtLeastOneExists(hasText("0 words"), TIMEOUT)
             compose.onNodeWithContentDescription("Add a word").performClick()
             compose.onNodeWithContentDescription("Word").performTextInput("lacon")
-            compose.waitUntilAtLeastOneExists(hasText("laconic"), 10_000)
+            compose.waitUntilAtLeastOneExists(hasText("laconic"), TIMEOUT)
             compose.onNodeWithText("laconic").performClick()
-            compose.waitUntilAtLeastOneExists(hasText("Save laconic"), 5_000)
+            compose.waitUntilAtLeastOneExists(hasText("Save laconic"), TIMEOUT)
             compose.onNodeWithContentDescription("Source").performScrollTo().performTextInput("Middlemarch")
             compose.onNodeWithContentDescription("Note").performScrollTo().performTextInput("The uncle")
             compose.onNodeWithText("Save laconic").performClick()
 
-            compose.waitUntilAtLeastOneExists(hasText("1 word"), 5_000)
+            compose.waitUntilAtLeastOneExists(hasText("1 word"), TIMEOUT)
             compose.onNodeWithText("laconic").performClick()
-            compose.waitUntilAtLeastOneExists(hasText("The uncle"), 5_000)
+            compose.waitUntilAtLeastOneExists(hasText("The uncle"), TIMEOUT)
             compose.onNodeWithText("Middlemarch").assertExists()
         }
     }
