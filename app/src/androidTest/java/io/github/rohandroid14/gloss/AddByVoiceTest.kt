@@ -73,7 +73,7 @@ class AddByVoiceTest {
     fun emptyLibrary() = app.database.clearAllTables()
 
     private fun open() {
-        compose.setContent { GlossTheme { AddScreen(app, { closed = true }, { opened = it }, tools) } }
+        compose.setContent { GlossTheme { AddScreen(app, { closed = true }, { opened = it }, tools = tools) } }
     }
 
     private fun report(hearing: Hearing) = compose.runOnIdle { checkNotNull(listener) { "Not listening" }(hearing) }

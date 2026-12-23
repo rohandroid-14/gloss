@@ -14,14 +14,20 @@ data class DictionaryEntry(
     @SerialName("i") val ipa: List<String> = emptyList(),
     @SerialName("e") val etymology: String = "",
     @SerialName("s") val senses: List<Sense> = emptyList(),
+    /** Words that the dictionary does not tie to one meaning. */
     @SerialName("y") val synonyms: List<String> = emptyList(),
-)
+) {
+    /** Only what fits [sense], because another meaning's synonyms can say the opposite. */
+    fun synonymsOf(sense: Sense): List<String> =
+        (if (senses.size == 1) sense.synonyms + synonyms else sense.synonyms).distinct()
+}
 
 @Serializable
 data class Sense(
     @SerialName("g") val gloss: String,
     @SerialName("t") val tags: List<String> = emptyList(),
     @SerialName("x") val examples: List<String> = emptyList(),
+    @SerialName("y") val synonyms: List<String> = emptyList(),
 )
 
 private val json = Json { ignoreUnknownKeys = true }

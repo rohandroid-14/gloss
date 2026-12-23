@@ -15,8 +15,19 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.rohandroid14.gloss.data.db.SourceType
@@ -80,12 +91,27 @@ fun WordFormFields(
         FormInput(form, FormField.Note, "Note", "A note to remember it by", voice, onForm)
         Spacer(Modifier.height(26.dp))
         Heading("Your own sentences")
+        // Typing goes on in a sentence that was just added, not in the field above it.
+        var added by remember { mutableStateOf<Int?>(null) }
         form.examples.indices.forEach { index ->
-            FormInput(form, FormField.Example(index), "Sentence ${index + 1}", "Use the word in a sentence", voice, onForm) {
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(added) {
+                if (added == index) {
+                    focus.requestFocus()
+                    added = null
+                }
+            }
+            FormInput(
+                form, FormField.Example(index), "Sentence ${index + 1}", "Use the word in a sentence", voice, onForm,
+                focus = focus,
+            ) {
                 BarButton(GlossIcons.Close, "Remove sentence ${index + 1}", { onRemoveExample(index) })
             }
         }
-        LinkButton(if (form.examples.isEmpty()) "Add a sentence" else "Add another sentence", { onForm { withExample() } })
+        LinkButton(if (form.examples.isEmpty()) "Add a sentence" else "Add another sentence", {
+            added = form.examples.size
+            onForm { withExample() }
+        })
     }
 }
 
@@ -98,6 +124,7 @@ private fun FormInput(
     voice: FormVoice,
     onForm: (WordForm.() -> WordForm) -> Unit,
     singleLine: Boolean = false,
+    focus: FocusRequester? = null,
     end: @Composable () -> Unit = {},
 ) = SpokenField(
     value = form[field],
@@ -108,6 +135,7 @@ private fun FormInput(
     onMic = { voice.tap(field) },
     openSettings = voice.openSettings,
     singleLine = singleLine,
+    fieldModifier = if (focus != null) Modifier.focusRequester(focus) else Modifier,
     end = { end() },
 )
 
@@ -123,6 +151,20 @@ fun DiscardDialog(title: String, text: String, onKeep: () -> Unit, onDiscard: ()
     confirmButton = { TextButton(onKeep) { Text("Keep editing") } },
     dismissButton = { TextButton(onDiscard) { Text("Discard") } },
 )
+
+@Composable
+fun SaveFailed(modifier: Modifier = Modifier) = Text(
+    "Gloss couldn’t save this. The phone may be full. Free up some space, then try again.",
+    modifier.semantics { liveRegion = LiveRegionMode.Polite },
+)
+
+/** Tells the app whether leaving now would lose something; null means that it is not known yet. */
+@Composable
+fun ReportUnsaved(unsaved: Boolean?, onUnsaved: (Boolean?) -> Unit) {
+    val report by rememberUpdatedState(onUnsaved)
+    LaunchedEffect(unsaved) { report(unsaved) }
+    DisposableEffect(Unit) { onDispose { report(null) } }
+}
 
 /** Null unless the reader refused the microphone for good. */
 fun settingsAction(state: Dictation.State<*>, open: () -> Unit): (() -> Unit)? = open.takeIf { state.openSettings }

@@ -29,16 +29,21 @@ object PendingDefinitions {
     private const val WORK = "pending-definitions"
     internal const val MAX_ATTEMPTS = 10
 
-    /** Called once when the app process starts. */
-    fun start(app: GlossApp) {
+    /** Called when the reader opens the app, and not when only the widget is drawn, because the dictionary is large. */
+    fun appOpened(app: GlossApp) {
         app.scope.launch {
             try {
                 app.dictionary.prepare()
+                fillFromDictionary(app.words, app.dictionary)
             } catch (e: IOException) {
                 // The screens show this when they need the dictionary.
                 Log.w("Gloss", "Dictionary not ready", e)
             }
         }
+    }
+
+    /** Called once when the app process starts. */
+    fun start(app: GlossApp) {
         app.scope.launch {
             val unknown = UnknownWords(app)
             var before: Set<String>? = null
@@ -74,6 +79,29 @@ class PendingDefinitionsWorker(context: Context, parameters: WorkerParameters) :
     }
 }
 
+/**
+ * Needs no connection. Helps words that were saved while the dictionary could not be opened, or that a newer
+ * dictionary has. Throws IOException when the dictionary still cannot be opened.
+ */
+internal suspend fun fillFromDictionary(words: WordRepository, offline: Dictionary) {
+    for (word in words.pending()) offline.lookup(word.term)?.let { words.fill(word, it) }
+}
+
+private suspend fun WordRepository.fill(pending: Word, match: Match) {
+    val now = now()
+    edit(pending.id) { word ->
+        // The reader may have changed or completed the word in the meantime.
+        if (!word.definitionPending || word.entries.isNotEmpty() || word.key != pending.key) return@edit word
+        word.copy(
+            entries = match.entries,
+            entryIndex = 0,
+            senseIndex = 0,
+            definitionPending = false,
+            schedule = word.schedule.copy(dueAt = now),
+        )
+    }
+}
+
 /** Returns false when some words should be tried again soon. */
 internal suspend fun fillPending(words: WordRepository, offline: Dictionary, online: OnlineDictionary, unknown: UnknownWords): Boolean {
     val pending = words.pending().associateBy(Word::key)
@@ -87,20 +115,7 @@ internal suspend fun fillPending(words: WordRepository, offline: Dictionary, onl
             }
         },
         online = { key -> online.lookup(pending.getValue(key).term) },
-        found = { key, match ->
-            val now = words.now()
-            words.edit(pending.getValue(key).id) { word ->
-                // The reader may have changed or completed the word in the meantime.
-                if (!word.definitionPending || word.entries.isNotEmpty() || word.key != key) return@edit word
-                word.copy(
-                    entries = match.entries,
-                    entryIndex = 0,
-                    senseIndex = 0,
-                    definitionPending = false,
-                    schedule = word.schedule.copy(dueAt = now),
-                )
-            }
-        },
+        found = { key, match -> words.fill(pending.getValue(key), match) },
         notFound = { key -> unknown.add(key, words.now()) },
     ).run(due)
 }

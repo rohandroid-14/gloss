@@ -155,7 +155,9 @@ internal class QuizWord(val term: String, meaning: String, val partOfSpeech: Str
     private val meanings = (entries.flatMap { it.senses }.map { it.gloss } + meaning).distinct()
     private val meaningTokens by lazy { meanings.flatMapTo(mutableSetOf(), ::tokens) }
     private val meaningWords by lazy { meanings.map(::contentWords).filter { it.isNotEmpty() }.distinct() }
-    private val synonyms by lazy { entries.flatMap { it.synonyms }.mapTo(mutableSetOf(), ::dictionaryKey) }
+    private val synonyms by lazy {
+        entries.flatMap { entry -> entry.synonyms + entry.senses.flatMap { it.synonyms } }.mapTo(mutableSetOf(), ::dictionaryKey)
+    }
 
     fun option(asMeaning: Boolean) = if (asMeaning) meaning else term
 

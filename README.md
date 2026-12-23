@@ -12,14 +12,32 @@ A *gloss* is a short note in a book's margin that explains a difficult word.
 
 ## What it does
 
-- **Add a word** by saying, spelling or typing it. Gloss finds the meaning in its offline dictionary of about 358,000 words.
+- **Add a word** by saying, spelling or typing it. Gloss finds the meaning in its offline dictionary of about 367,000 words.
 - **Keep the context:** the meaning you met, the book or article, a note, and your own sentences.
 - **Remember it** with flashcards and quizzes that bring words back just before you forget them.
 - **See how much you read** in the tracker, which counts the words you add.
 - **Word of the day** from your own library, on your home screen.
 - **Back up** everything to a file and bring it back on another phone.
 
-Gloss has no accounts, no ads and no AI features. Your words stay on your phone.
+Gloss has no accounts, no ads and no AI features. Your words stay on your phone. If you use Android's own backup, it keeps a copy in your Google account.
+
+## Install
+
+Gloss needs Android 12 or later and about 200 MB of free space, because it unpacks the dictionary the first time you open it.
+
+**On the phone:** open the [latest release](https://github.com/rohandroid-14/gloss/releases/latest) in the phone's browser and download the `.apk` file. Open it, and allow your browser to install apps when Android asks.
+
+**From a computer:** turn on *Developer options* and *USB debugging* on the phone, connect it by USB, download the `.apk` file, and run:
+
+```
+adb install -r gloss-1.0.0.apk
+```
+
+`adb` comes with Android Studio, in `Android/Sdk/platform-tools`.
+
+**Updates** install over the old version and keep your words. Save a backup now and then all the same: *Settings → Export*. Uninstalling Gloss deletes your words.
+
+To put the word of the day on your home screen, use *Settings → Add the widget*, or long-press the home screen and choose *Widgets*.
 
 ## Build
 
@@ -36,7 +54,7 @@ Release builds are signed only when `~/.gloss-signing/keystore.properties` exist
 
 ## Dictionary
 
-The repository contains a small sample, `app/dictionary/sample/dictionary.db`, so that a fresh clone builds and its tests pass. The full dictionary (about 88 MB, 358,000 headwords) is too large for GitHub. To build the app with it, create it once:
+The repository contains a small sample, `app/dictionary/sample/dictionary.db`, so that a fresh clone builds and its tests pass. The full dictionary (about 90 MB, 367,000 headwords) is too large for GitHub. To build the app with it, create it once:
 
 ```
 python tools/build_dictionary.py --full --work <temporary folder> --out app/dictionary/full/dictionary.db

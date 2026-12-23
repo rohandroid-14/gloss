@@ -81,12 +81,13 @@ fun SpokenField(
     modifier: Modifier = Modifier,
     singleLine: Boolean = false,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences,
+    fieldModifier: Modifier = Modifier,
     end: @Composable RowScope.() -> Unit = {},
 ) {
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).heightIn(min = 48.dp).padding(end = 10.dp), contentAlignment = Alignment.CenterStart) {
-                PlainField(value, onChange, hint, label, GlossType.Large, Modifier.fillMaxWidth(), singleLine, capitalization)
+                PlainField(value, onChange, hint, label, GlossType.Large, fieldModifier.fillMaxWidth(), singleLine, capitalization)
             }
             RoundButton(
                 icon = if (hearing.active) GlossIcons.Check else GlossIcons.Mic,

@@ -5,8 +5,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -19,12 +22,27 @@ class WiktionaryApi(
     /** Returns the response body for a URL, or throws IOException when there is no usable answer. */
     private val fetch: (String) -> String = ::download,
 ) : OnlineDictionary {
-    override suspend fun lookup(text: String): OnlineResult = withContext(Dispatchers.IO) {
-        val word = cleanWord(text)
+    private val requests = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Returns at once when cancelled. A request that is under way cannot be stopped, so it ends by itself, unheard. */
+    override suspend fun lookup(text: String): OnlineResult {
+        val answer = requests.async { ask(text) }
         try {
+            return answer.await()
+        } finally {
+            answer.cancel()
+        }
+    }
+
+    private fun CoroutineScope.ask(text: String): OnlineResult {
+        val word = cleanWord(text)
+        return try {
             // The service tells upper and lower case apart.
             val answer = listOf(word, word.lowercase(Locale.ROOT)).filter { it.isNotEmpty() }.distinct()
-                .firstNotNullOfOrNull { spelling -> request(spelling).takeIf { it.known } }
+                .firstNotNullOfOrNull { spelling ->
+                    ensureActive()
+                    request(spelling).takeIf { it.known }
+                }
             val match = answer?.match ?: answer?.formOf?.let { request(it).match }
             if (match != null) OnlineResult.Found(match) else OnlineResult.NotFound
         } catch (_: IOException) {
@@ -78,7 +96,7 @@ internal fun parseWiktionary(body: String): WiktionaryAnswer {
                 if (formOf == null) formOf = target
                 null
             } else {
-                sense.toSense()
+                sense.toSense(answer.word)
             }
         }
         if (senses.isEmpty()) return@mapNotNull null
@@ -86,7 +104,7 @@ internal fun parseWiktionary(body: String): WiktionaryAnswer {
             partOfSpeech = partOfSpeechName(entry.partOfSpeech),
             ipa = entry.pronunciations.filter { it.type == "ipa" && ipa.matches(it.text) }.map { it.text }.distinct().take(2),
             senses = senses.take(10),
-            synonyms = (entry.senses.flatMap { it.synonyms } + entry.synonyms).distinct().filter { it != answer.word }.take(6),
+            synonyms = entry.synonyms.distinct().filter { it != answer.word }.take(6),
         )
     }
     return WiktionaryAnswer(
@@ -128,7 +146,7 @@ private class ApiSense(
 ) {
     fun flatten(): List<ApiSense> = listOf(this) + subsenses.flatMap { it.flatten() }
 
-    fun toSense(): Sense? {
+    fun toSense(word: String): Sense? {
         // Labels are repeated in brackets before the definition.
         val prefix = label.find(definition)?.takeIf { match -> tags.any { it in match.groupValues[1] } }
         val gloss = definition.removePrefix(prefix?.value.orEmpty()).trim()
@@ -137,6 +155,7 @@ private class ApiSense(
             gloss = gloss,
             tags = tags.filter { it !in uninteresting }.take(4),
             examples = (examples + quotes.map { it.text }).filter { it.length in 3..220 }.take(2),
+            synonyms = synonyms.distinct().filter { it != word }.take(6),
         )
     }
 }

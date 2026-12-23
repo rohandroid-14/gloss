@@ -40,7 +40,14 @@ import io.github.rohandroid14.gloss.ui.theme.Gloss
 import io.github.rohandroid14.gloss.ui.theme.GlossType
 
 @Composable
-fun EditWordScreen(app: GlossApp, id: Long, onBack: () -> Unit, onOpen: (Long) -> Unit, tools: VoiceTools = VoiceTools()) {
+fun EditWordScreen(
+    app: GlossApp,
+    id: Long,
+    onBack: () -> Unit,
+    onOpen: (Long) -> Unit,
+    onUnsaved: (Boolean?) -> Unit = {},
+    tools: VoiceTools = VoiceTools(),
+) {
     val model = viewModel { EditViewModel(id, app.dictionary, app.words, tools.speech(app), createSavedStateHandle()) }
     val state by model.state.collectAsStateWithLifecycle()
     val sources by model.sources.collectAsStateWithLifecycle()
@@ -52,6 +59,8 @@ fun EditWordScreen(app: GlossApp, id: Long, onBack: () -> Unit, onOpen: (Long) -
     LaunchedEffect(state.done, state.missing) { if (state.done || state.missing) onBack() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (activity?.isChangingConfigurations != true) model.dictation.cancel() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (dictation.openSettings && mic.granted) model.dictation.cancel() }
+
+    ReportUnsaved(if (state.word == null) null else state.changed && !state.done, onUnsaved)
 
     val leave = { if (state.changed) leavingFor = BACK else onBack() }
     BackHandler(enabled = state.changed && !state.done) { leavingFor = BACK }
@@ -110,6 +119,7 @@ fun EditWordScreen(app: GlossApp, id: Long, onBack: () -> Unit, onOpen: (Long) -
             )
             Spacer(Modifier.height(20.dp))
         }
+        if (state.saveFailed) SaveFailed(Modifier.padding(horizontal = 26.dp))
         val wide = Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 14.dp)
         val taken = state.correction?.takenBy
         if (taken != null) {

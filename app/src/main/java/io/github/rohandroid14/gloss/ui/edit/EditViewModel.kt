@@ -1,5 +1,6 @@
 package io.github.rohandroid14.gloss.ui.edit
 
+import android.database.sqlite.SQLiteException
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -65,6 +66,8 @@ data class EditState(
     /** Null until the reader touches the spelling. */
     val correction: Correction? = null,
     val done: Boolean = false,
+    /** The library could not be written, usually because the phone is full. */
+    val saveFailed: Boolean = false,
 ) {
     val meaning: MeaningChoice get() = picked ?: MeaningChoice(word?.entryIndex ?: 0, word?.senseIndex ?: 0)
 
@@ -156,43 +159,53 @@ class EditViewModel(
         if (saving || _state.value.word == null || !_state.value.canSave) return
         saving = true
         dictation.cancel()
+        _state.update { it.copy(saveFailed = false) }
         viewModelScope.launch {
-            // A quick tap after typing must not miss that the dictionary has the word.
-            search?.join()
-            val current = _state.value
-            val form = current.form.tidy()
-            val withForm = { word: Word ->
-                word.copy(
-                    sourceTitle = form.sourceTitle, sourceType = form.sourceType, note = form.note, examples = form.examples,
+            try {
+                store()
+            } catch (_: SQLiteException) {
+                _state.update { it.copy(saveFailed = true) }
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    private suspend fun store() {
+        // A quick tap after typing must not miss that the dictionary has the word.
+        search?.join()
+        val current = _state.value
+        val form = current.form.tidy()
+        val withForm = { word: Word ->
+            word.copy(
+                sourceTitle = form.sourceTitle, sourceType = form.sourceType, note = form.note, examples = form.examples,
+            )
+        }
+        val correction = current.correction?.takeIf { current.respelled }
+        if (correction == null) {
+            words.edit(id) { word ->
+                withForm(word).copy(
+                    entryIndex = current.picked?.entry ?: word.entryIndex,
+                    senseIndex = current.picked?.sense ?: word.senseIndex,
                 )
             }
-            val correction = current.correction?.takeIf { current.respelled }
-            if (correction == null) {
-                words.edit(id) { word ->
-                    withForm(word).copy(
-                        entryIndex = current.picked?.entry ?: word.entryIndex,
-                        senseIndex = current.picked?.sense ?: word.senseIndex,
-                    )
-                }
-                return@launch finish()
-            }
-            val result = words.respell(
-                id = id,
-                term = correction.term,
-                entries = correction.chosen?.entries.orEmpty(),
-                entryIndex = correction.meaning.entry,
-                senseIndex = correction.meaning.sense,
-                replaceMeaning = current.word?.definitionPending == false,
-                edit = withForm,
-            )
-            when (result) {
-                Respelled.Saved -> finish()
-                is Respelled.Taken -> correct { it.copy(takenBy = result.id) }
-                // The stored word arrives through observe, and the screen then asks which one to keep.
-                Respelled.MeaningArrived -> Unit
-                Respelled.Missing -> _state.update { it.copy(missing = true) }
-            }
-            if (result != Respelled.Saved) saving = false
+            return finish()
+        }
+        val result = words.respell(
+            id = id,
+            term = correction.term,
+            entries = correction.chosen?.entries.orEmpty(),
+            entryIndex = correction.meaning.entry,
+            senseIndex = correction.meaning.sense,
+            replaceMeaning = current.word?.definitionPending == false,
+            edit = withForm,
+        )
+        when (result) {
+            Respelled.Saved -> finish()
+            is Respelled.Taken -> correct { it.copy(takenBy = result.id) }
+            // The stored word arrives through observe, and the screen then asks which one to keep.
+            Respelled.MeaningArrived -> Unit
+            Respelled.Missing -> _state.update { it.copy(missing = true) }
         }
     }
 

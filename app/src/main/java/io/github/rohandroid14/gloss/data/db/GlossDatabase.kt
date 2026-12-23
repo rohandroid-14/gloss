@@ -11,6 +11,8 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Update
 import io.github.rohandroid14.gloss.data.backup.BackupDao
+import io.github.rohandroid14.gloss.data.backup.SavedWord
+import io.github.rohandroid14.gloss.data.backup.reunite
 import io.github.rohandroid14.gloss.data.dictionary.DictionaryEntry
 import io.github.rohandroid14.gloss.domain.Schedule
 import kotlinx.coroutines.flow.Flow
@@ -86,9 +88,14 @@ interface WordDao {
         return true
     }
 
+    /** Brings back a deleted word. If the reader has added it again since, both become one word and nothing is lost. */
     @Transaction
     suspend fun restore(word: Word, reviews: List<Review>) {
-        if (insert(word) != -1L) insertReviews(reviews)
+        if (insert(word) != -1L) return insertReviews(reviews)
+        val added = findByKey(word.key) ?: return
+        val merged = reunite(SavedWord(added, reviewsOf(added.id)), SavedWord(word, reviews))
+        update(merged.word)
+        insertReviews(merged.reviews.filter { it.id == 0L })
     }
 }
 

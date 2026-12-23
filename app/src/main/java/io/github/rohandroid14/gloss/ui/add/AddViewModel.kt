@@ -1,5 +1,6 @@
 package io.github.rohandroid14.gloss.ui.add
 
+import android.database.sqlite.SQLiteException
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -60,6 +61,8 @@ data class AddState(
     val senseIndex: Int = 0,
     val form: WordForm = WordForm(),
     val saved: Boolean = false,
+    /** The library could not be written, usually because the phone is full. */
+    val saveFailed: Boolean = false,
 ) {
     val canSave: Boolean get() = chosen != null && existingId == null && !saved
 }
@@ -148,7 +151,9 @@ class AddViewModel(
     private suspend fun askOnline() {
         val term = _state.value.query.trim()
         if (dictionaryKey(term).isEmpty()) return
-        change { it.unchosen().copy(online = OnlineSearch.LOOKING) }
+        // The word can be saved while this takes its time; the meaning then follows later.
+        pick(Match(term, emptyList()), settled = false, OnlineSearch.LOOKING)
+        if (_state.value.existingId != null) return change { it.copy(online = OnlineSearch.NOT_ASKED) }
         when (val result = withTimeoutOrNull(ONLINE_TIMEOUT) { online.lookup(term) } ?: OnlineResult.Unavailable) {
             is OnlineResult.Found -> pick(result.match, settled = true)
             OnlineResult.NotFound -> pick(Match(term, emptyList()), settled = false, OnlineSearch.NOT_FOUND)
@@ -188,21 +193,26 @@ class AddViewModel(
         if (saving || !current.canSave) return
         saving = true
         dictation.cancel()
+        change { it.copy(saveFailed = false) }
         viewModelScope.launch {
             val form = current.form
-            val id = words.add(
-                NewWord(
-                    term = match.word,
-                    entries = match.entries,
-                    entryIndex = current.entryIndex,
-                    senseIndex = current.senseIndex,
-                    sourceTitle = form.sourceTitle,
-                    sourceType = form.sourceType,
-                    note = form.note,
-                    examples = form.examples,
-                ),
+            val new = NewWord(
+                term = match.word,
+                entries = match.entries,
+                entryIndex = current.entryIndex,
+                senseIndex = current.senseIndex,
+                sourceTitle = form.sourceTitle,
+                sourceType = form.sourceType,
+                note = form.note,
+                examples = form.examples,
             )
-            saving = false
+            val id = try {
+                words.add(new)
+            } catch (_: SQLiteException) {
+                return@launch change { it.copy(saveFailed = true) }
+            } finally {
+                saving = false
+            }
             if (id != null) {
                 _state.update { it.copy(saved = true) }
                 kept.remove<String>(DRAFT)
@@ -250,6 +260,10 @@ class AddViewModel(
                 meaning(draft.entryIndex, draft.senseIndex)
             } else {
                 askOnline()
+                val found = _state.value.chosen
+                if (found?.word == term && found.entries.getOrNull(draft.entryIndex)?.senses?.getOrNull(draft.senseIndex) != null) {
+                    meaning(draft.entryIndex, draft.senseIndex)
+                }
             }
         }
     }

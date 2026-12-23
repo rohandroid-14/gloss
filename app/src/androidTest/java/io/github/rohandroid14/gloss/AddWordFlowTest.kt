@@ -1,15 +1,18 @@
 package io.github.rohandroid14.gloss
 
+import android.content.Context
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,6 +37,8 @@ class AddWordFlowTest {
     fun emptyLibrary() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as GlossApp
         app.database.clearAllTables()
+        // Otherwise the phone may cover the app with its question about downloading English.
+        app.getSharedPreferences("speech", Context.MODE_PRIVATE).edit(commit = true) { putBoolean("download_offered", true) }
     }
 
     private fun waitFor(text: String) = compose.waitUntilAtLeastOneExists(hasText(text), TIMEOUT)
@@ -119,7 +124,7 @@ class AddWordFlowTest {
             compose.onNodeWithContentDescription("Note").performScrollTo().performTextInput("The uncle")
             screen.recreate()
             waitFor("The uncle")
-            compose.onNodeWithText("Laid-back; casual; not intense.").assertIsSelected()
+            compose.onNode(hasText("Laid-back; casual; not intense.") and isSelectable()).assertIsSelected()
             compose.onNodeWithText("Save laconic").assertExists()
         }
     }

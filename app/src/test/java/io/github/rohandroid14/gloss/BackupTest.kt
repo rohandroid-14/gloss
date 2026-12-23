@@ -7,6 +7,7 @@ import io.github.rohandroid14.gloss.data.backup.SavedWord
 import io.github.rohandroid14.gloss.data.backup.merge
 import io.github.rohandroid14.gloss.data.backup.planImport
 import io.github.rohandroid14.gloss.data.backup.readBackup
+import io.github.rohandroid14.gloss.data.backup.reunite
 import io.github.rohandroid14.gloss.data.backup.writeBackup
 import io.github.rohandroid14.gloss.data.db.Review
 import io.github.rohandroid14.gloss.data.db.ReviewKind
@@ -41,6 +42,19 @@ class BackupTest {
     private fun problem(text: String) = problem(text.toByteArray())
 
     private fun problem(bytes: ByteArray) = assertThrows(BackupProblem::class.java) { read(bytes) }.message
+
+    @Test
+    fun undoAfterAddingTheWordAgainLosesNothing() {
+        val again = Word(8, "laconic", "laconic", entries, note = "New note", examples = listOf("Ours."), addedAt = 6000, schedule = Schedule(6000))
+        val both = reunite(added = SavedWord(again), deleted = SavedWord(laconic, listOf(review)))
+        assertEquals(8L, both.word.id)
+        assertEquals("The uncle 😀\nNew note", both.word.note)
+        assertEquals(listOf("Mine.", "Ours."), both.word.examples)
+        assertEquals("Middlemarch", both.word.sourceTitle)
+        assertEquals(laconic.schedule, both.word.schedule)
+        assertEquals(1000L, both.word.addedAt)
+        assertEquals(listOf(review.copy(id = 0, wordId = 8)), both.reviews)
+    }
 
     @Test
     fun fileKeepsEverything() {

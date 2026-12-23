@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -96,6 +97,8 @@ fun GlossTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
             surfaceContainerHigh = palette.surface,
             outline = palette.ink,
         ),
+        // For the few ready-made parts: buttons in dialogs, and menus.
+        typography = Typography(bodyLarge = GlossType.Body, bodyMedium = GlossType.Body, labelLarge = GlossType.Body),
     ) {
         CompositionLocalProvider(
             LocalPalette provides palette,

@@ -1,5 +1,8 @@
 package io.github.rohandroid14.gloss.ui
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,9 +14,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -28,6 +36,7 @@ import io.github.rohandroid14.gloss.ui.card.WordCardScreen
 import io.github.rohandroid14.gloss.ui.components.Dock
 import io.github.rohandroid14.gloss.ui.components.DockHeight
 import io.github.rohandroid14.gloss.ui.components.Tab
+import io.github.rohandroid14.gloss.ui.edit.DiscardDialog
 import io.github.rohandroid14.gloss.ui.edit.EditWordScreen
 import io.github.rohandroid14.gloss.ui.flashcards.BrowseScreen
 import io.github.rohandroid14.gloss.ui.flashcards.FlashcardsScreen
@@ -54,6 +63,10 @@ object Routes {
     fun word(id: Long) = "word/$id"
 
     fun editWord(id: Long) = "word/$id/edit"
+
+    /** Whether a widget or another app may open [route]. */
+    fun canBeRequested(route: String): Boolean = route in setOf(LIBRARY, CARDS, QUIZ, TRACKER, REVIEW, BROWSE, QUIZ_SESSION, ADD, SETTINGS) ||
+        route.removePrefix("word/").toLongOrNull()?.let { word(it) == route } == true
 }
 
 /** [requested] is a route asked for from outside, such as a tap on the widget. */
@@ -71,48 +84,60 @@ fun GlossNavigation(app: GlossApp, requested: String?, onRequestHandled: () -> U
         if (Tab.entries.any { it.route == target }) nav.openTab(target)
         else nav.navigate(target) { launchSingleTop = true }
     }
-    val back: () -> Unit = { nav.popBackStack() }
+    // A screen that is already sliding away can still be tapped, and must not close the one behind it.
+    fun back(from: NavBackStackEntry): () -> Unit = { if (nav.currentBackStackEntry?.id == from.id) nav.popBackStack() }
+    fun replace(from: NavBackStackEntry): (Long) -> Unit = { id ->
+        if (nav.currentBackStackEntry?.id == from.id) nav.navigate(Routes.word(id)) { popUpTo(from.destination.id) { inclusive = true } }
+    }
 
-    LaunchedEffect(requested) {
-        if (requested != null) {
-            nav.popBackStack(Routes.LIBRARY, inclusive = false)
-            if (requested != Routes.LIBRARY) go(requested)
-            onRequestHandled()
+    // Null while the screen has not said yet, or is not one for writing.
+    var unsaved by remember { mutableStateOf<Boolean?>(null) }
+    val writing = route == Routes.ADD || route == EDIT_WORD
+    val openRequested = {
+        nav.popBackStack(Routes.LIBRARY, inclusive = false)
+        if (requested != null && requested != Routes.LIBRARY) go(requested)
+        onRequestHandled()
+    }
+    LaunchedEffect(requested, route, unsaved) {
+        when {
+            requested == null || route == null || (writing && unsaved == null) -> Unit
+            !writing || unsaved == false -> openRequested()
+            // Asked to add a word while one is being added.
+            requested == Routes.ADD && route == Routes.ADD -> onRequestHandled()
         }
+    }
+    if (requested != null && writing && unsaved == true && !(requested == Routes.ADD && route == Routes.ADD)) {
+        DiscardDialog("Leave without saving?", "What you wrote here will be lost.", onKeep = onRequestHandled, onDiscard = openRequested)
     }
 
     Box(Modifier.fillMaxSize().background(Gloss.colors.background)) {
-        NavHost(nav, startDestination = Routes.LIBRARY) {
+        NavHost(
+            navController = nav,
+            startDestination = Routes.LIBRARY,
+            enterTransition = { fadeIn(tween(CHANGE_MILLIS)) },
+            exitTransition = { fadeOut(tween(CHANGE_MILLIS)) },
+        ) {
             composable(Routes.LIBRARY) { LibraryScreen(app, go, tabPadding) }
             composable(Routes.CARDS) { FlashcardsScreen(app, go, tabPadding) }
             composable(Routes.QUIZ) { QuizScreen(app, go, tabPadding) }
             composable(Routes.TRACKER) { TrackerScreen(app, go, tabPadding) }
-            composable(Routes.REVIEW) { ReviewScreen(app, back) }
-            composable(Routes.BROWSE) { BrowseScreen(app, go, back) }
-            composable(Routes.QUIZ_SESSION) { QuizSessionScreen(app, back) }
-            composable(Routes.SETTINGS) { SettingsScreen(app, back) }
+            composable(Routes.REVIEW) { ReviewScreen(app, back(it)) }
+            composable(Routes.BROWSE) { BrowseScreen(app, go, back(it)) }
+            composable(Routes.QUIZ_SESSION) { QuizSessionScreen(app, back(it)) }
+            composable(Routes.SETTINGS) { SettingsScreen(app, back(it)) }
             composable(Routes.ADD) {
-                AddScreen(
-                    app = app,
-                    onClose = { nav.popBackStack(Routes.ADD, inclusive = true) },
-                    onOpen = { id -> nav.navigate(Routes.word(id)) { popUpTo(Routes.ADD) { inclusive = true } } },
-                )
+                AddScreen(app, onClose = back(it), onOpen = replace(it), onUnsaved = { state -> unsaved = state })
             }
-            composable("word/{id}", idArgument) { WordCardScreen(app, it.wordId, go, back) }
-            composable("word/{id}/edit", idArgument) {
-                EditWordScreen(
-                    app = app,
-                    id = it.wordId,
-                    onBack = back,
-                    onOpen = { id -> nav.navigate(Routes.word(id)) { popUpTo("word/{id}/edit") { inclusive = true } } },
-                )
+            composable("word/{id}", idArgument) { WordCardScreen(app, it.wordId, go, back(it)) }
+            composable(EDIT_WORD, idArgument) {
+                EditWordScreen(app, it.wordId, onBack = back(it), onOpen = replace(it), onUnsaved = { state -> unsaved = state })
             }
         }
         if (tab != null) {
             Dock(
                 selected = tab,
-                onSelect = { go(it.route) },
-                onAdd = { go(Routes.ADD) },
+                onSelect = { if (nav.settled) go(it.route) },
+                onAdd = { if (nav.settled) go(Routes.ADD) },
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
             )
         }
@@ -122,6 +147,15 @@ fun GlossNavigation(app: GlossApp, requested: String?, onRequestHandled: () -> U
 }
 
 private val idArgument = listOf(navArgument("id") { type = NavType.LongType })
+
+private const val EDIT_WORD = "word/{id}/edit"
+
+/** Short, so that the app feels quick. */
+private const val CHANGE_MILLIS = 200
+
+/** False while one screen gives way to another. The second tap of a double tap on "Done" would land on the dock. */
+private val NavHostController.settled: Boolean
+    get() = currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
 
 private val NavBackStackEntry.wordId: Long get() = arguments!!.getLong("id")
 

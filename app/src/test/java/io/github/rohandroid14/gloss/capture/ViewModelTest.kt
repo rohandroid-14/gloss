@@ -1,8 +1,11 @@
 package io.github.rohandroid14.gloss.capture
 
+import android.database.sqlite.SQLiteException
 import androidx.lifecycle.SavedStateHandle
 import io.github.rohandroid14.gloss.data.WordRepository
 import io.github.rohandroid14.gloss.data.db.SourceType
+import io.github.rohandroid14.gloss.data.db.Word
+import io.github.rohandroid14.gloss.data.db.WordDao
 import io.github.rohandroid14.gloss.data.dictionary.Match
 import io.github.rohandroid14.gloss.data.dictionary.Dictionary
 import io.github.rohandroid14.gloss.data.dictionary.DictionaryUnavailableException
@@ -150,7 +153,7 @@ class ViewModelTest {
         speech.say("flibber")
         runCurrent()
         assertEquals(OnlineSearch.LOOKING, model.state.value.online)
-        assertFalse(model.state.value.canSave)
+        assertTrue("saving need not wait for the service", model.state.value.canSave)
         reply.complete(OnlineResult.Found(Match("flibber", listOf(entry("to flap")))))
         runCurrent()
         assertEquals("flibber", model.state.value.chosen?.word)
@@ -188,6 +191,54 @@ class ViewModelTest {
         advanceTimeBy(12_001)
         assertEquals(OnlineSearch.UNAVAILABLE, model.state.value.online)
         assertTrue(model.state.value.canSave)
+    }
+
+    @Test
+    fun aSavedWordIsNotLookedUpOnline() = test {
+        dao.insert(word("flibber"))
+        val model = add()
+        model.dictation.listen(AddTarget.Word)
+        speech.say("flibber")
+        runCurrent()
+        assertEquals(1L, model.state.value.existingId)
+        assertEquals(OnlineSearch.NOT_ASKED, model.state.value.online)
+        assertTrue(asked.isEmpty())
+    }
+
+    @Test
+    fun aFailedSaveKeepsTheDraftAndCanBeRepeated() = test {
+        var full = true
+        val dao = object : WordDao by dao {
+            override suspend fun insert(word: Word): Long = if (full) throw SQLiteException() else this@ViewModelTest.dao.insert(word)
+        }
+        val model = AddViewModel(dictionary, online, WordRepository(dao) { 1_000L }, speech, SavedStateHandle())
+        model.type("laconic")
+        runCurrent()
+        model.form { copy(note = "mine") }
+        model.save()
+        runCurrent()
+        assertTrue(model.state.value.saveFailed)
+        assertFalse(model.state.value.saved)
+        full = false
+        model.save()
+        runCurrent()
+        assertTrue(model.state.value.saved)
+        assertEquals("mine", this@ViewModelTest.dao.stored.value.single().note)
+    }
+
+    @Test
+    fun aMeaningChosenFromOnlineComesBackAfterTheProcessIsClosed() = test {
+        answer = OnlineResult.Found(Match("flibber", listOf(entry("to flap", "to talk"))))
+        val kept = SavedStateHandle()
+        val first = add(kept)
+        first.type("flibber")
+        first.lookUpOnline()
+        runCurrent()
+        first.meaning(0, 1)
+        val second = add(kept)
+        runCurrent()
+        assertEquals("flibber", second.state.value.chosen?.word)
+        assertEquals(1, second.state.value.senseIndex)
     }
 
     @Test

@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -40,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.rohandroid14.gloss.GlossApp
+import io.github.rohandroid14.gloss.data.dictionary.Match
 import io.github.rohandroid14.gloss.data.dictionary.dictionaryKey
 import io.github.rohandroid14.gloss.domain.Source
 import io.github.rohandroid14.gloss.speech.Dictation
@@ -58,6 +60,8 @@ import io.github.rohandroid14.gloss.ui.edit.DiscardDialog
 import io.github.rohandroid14.gloss.ui.edit.FormVoice
 import io.github.rohandroid14.gloss.ui.edit.MeaningPicker
 import io.github.rohandroid14.gloss.ui.edit.PlainField
+import io.github.rohandroid14.gloss.ui.edit.ReportUnsaved
+import io.github.rohandroid14.gloss.ui.edit.SaveFailed
 import io.github.rohandroid14.gloss.ui.edit.WordFormFields
 import io.github.rohandroid14.gloss.ui.edit.help
 import io.github.rohandroid14.gloss.ui.edit.settingsAction
@@ -66,7 +70,13 @@ import io.github.rohandroid14.gloss.ui.theme.Gloss
 import io.github.rohandroid14.gloss.ui.theme.GlossType
 
 @Composable
-fun AddScreen(app: GlossApp, onClose: () -> Unit, onOpen: (Long) -> Unit, tools: VoiceTools = VoiceTools()) {
+fun AddScreen(
+    app: GlossApp,
+    onClose: () -> Unit,
+    onOpen: (Long) -> Unit,
+    onUnsaved: (Boolean?) -> Unit = {},
+    tools: VoiceTools = VoiceTools(),
+) {
     val model = viewModel {
         AddViewModel(app.dictionary, app.online, app.words, tools.speech(app), createSavedStateHandle())
     }
@@ -94,7 +104,9 @@ fun AddScreen(app: GlossApp, onClose: () -> Unit, onOpen: (Long) -> Unit, tools:
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (dictation.openSettings && mic.granted) model.dictation.cancel() }
 
     // The X is a deliberate tap, but a back swipe can be an accident, so it protects more.
-    BackHandler(enabled = !state.saved && (state.canSave || state.form.hasText)) { leaving = true }
+    val unsaved = !state.saved && (state.canSave || state.form.hasText)
+    ReportUnsaved(unsaved, onUnsaved)
+    BackHandler(enabled = unsaved) { leaving = true }
     if (leaving) {
         val word = state.chosen?.word
         DiscardDialog(
@@ -122,6 +134,11 @@ fun AddScreen(app: GlossApp, onClose: () -> Unit, onOpen: (Long) -> Unit, tools:
                 if (state.chosen != null) Details(state, sources, dictation, model, mic, listen)
                 Spacer(Modifier.height(20.dp))
             }
+        }
+        if (state.saveFailed) SaveFailed(Modifier.padding(horizontal = 26.dp))
+        ChosenMeaning(state) {
+            focusManager.clearFocus()
+            model.choose(it)
         }
         Actions(state, dictation, model, mic, listen, onOpen)
     }
@@ -232,6 +249,19 @@ private fun Details(
         onForm = { model.form(it) },
         onRemoveExample = model::removeExample,
     )
+}
+
+/** Shows which meaning would be saved while the list of meanings is still further down, below the other matches. */
+@Composable
+private fun ChosenMeaning(state: AddState, onChange: (Match) -> Unit) {
+    val chosen = state.chosen ?: return
+    val count = chosen.entries.sumOf { it.senses.size }
+    if (state.settled || !state.canSave || count < 2) return
+    val meaning = chosen.entries.getOrNull(state.entryIndex)?.senses?.getOrNull(state.senseIndex) ?: return
+    Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(meaning.gloss, Modifier.weight(1f).padding(end = 16.dp), style = GlossType.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        LinkButton("$count meanings", { onChange(chosen) }, alignment = Alignment.CenterEnd)
+    }
 }
 
 /** The main action, always at the bottom within reach of a thumb. */

@@ -38,6 +38,7 @@ enum class Licence(val title: String, @param:RawRes val text: Int) {
     CASLON("Libre Caslon Display", R.raw.licence_caslon),
     FIGTREE("Figtree", R.raw.licence_figtree),
     APACHE("Apache License 2.0", R.raw.licence_apache),
+    PROTOBUF("Protocol Buffers", R.raw.licence_protobuf),
 }
 
 @Composable
@@ -84,6 +85,8 @@ internal fun AboutBlock(dictionary: Dictionary, onLicence: (Licence) -> Unit) = 
             "under the Apache License 2.0.",
     )
     TextLink("Apache License 2.0") { onLicence(Licence.APACHE) }
+    Text("AndroidX contains Protocol Buffers by Google, under the BSD 3-Clause License.")
+    TextLink("Protocol Buffers licence") { onLicence(Licence.PROTOBUF) }
 }
 
 /** For example "1 October 2026"; null when it is not known. */

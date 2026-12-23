@@ -11,7 +11,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.rohandroid14.gloss.data.dictionary.PendingDefinitions
 import io.github.rohandroid14.gloss.ui.GlossNavigation
+import io.github.rohandroid14.gloss.ui.Routes
 import io.github.rohandroid14.gloss.ui.theme.GlossTheme
 
 class MainActivity : ComponentActivity() {
@@ -22,7 +24,10 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         // After a rotation the back stack is restored, so the original request must not run again.
-        if (savedInstanceState == null) requested = intent.getStringExtra(ROUTE)
+        // Neither must it when the app is reopened from the list of recent apps, which sends the old request once more.
+        val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromRecents) requested = intent.requestedRoute
+        PendingDefinitions.appOpened(application as GlossApp)
         setContent {
             GlossTheme { GlossNavigation(application as GlossApp, requested, onRequestHandled = { requested = null }) }
         }
@@ -30,11 +35,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        requested = intent.getStringExtra(ROUTE)
+        requested = intent.requestedRoute
     }
 
     companion object {
         private const val ROUTE = "route"
+
+        /** Any app may start this activity, so only screens that can be opened from outside count. */
+        private val Intent.requestedRoute: String? get() = getStringExtra(ROUTE)?.takeIf(Routes::canBeRequested)
 
         /** Opens the app at one of the [io.github.rohandroid14.gloss.ui.Routes]. */
         fun intent(context: Context, route: String): Intent =

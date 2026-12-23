@@ -66,6 +66,7 @@ fun FlashcardsScreen(app: GlossApp, go: (String) -> Unit, contentPadding: Paddin
             action = "Start review",
             onAction = { go(Routes.REVIEW) },
             large = true,
+            belowHeight = if (overview.pending > 0) 120.dp else 64.dp,
         ) {
             BrowseRow(overview.words) { go(Routes.BROWSE) }
             Pending(overview.pending)

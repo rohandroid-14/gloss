@@ -106,10 +106,11 @@ fun TabPage(
     action: String,
     onAction: () -> Unit,
     large: Boolean = false,
+    belowHeight: Dp = 64.dp,
     below: @Composable ColumnScope.() -> Unit = {},
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val block = maxHeight - contentPadding.calculateTopPadding() - contentPadding.calculateBottomPadding() - 230.dp
+        val block = maxHeight - contentPadding.calculateTopPadding() - contentPadding.calculateBottomPadding() - 166.dp - belowHeight
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding)) {
             SectionHeader()
             FittedWord(

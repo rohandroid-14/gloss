@@ -16,6 +16,7 @@ import io.github.rohandroid14.gloss.data.dictionary.OnlineResult
 import io.github.rohandroid14.gloss.data.dictionary.PendingDefinitionsWorker
 import io.github.rohandroid14.gloss.data.dictionary.Sense
 import io.github.rohandroid14.gloss.data.dictionary.UnknownWords
+import io.github.rohandroid14.gloss.data.dictionary.fillFromDictionary
 import io.github.rohandroid14.gloss.data.dictionary.fillPending
 import java.io.File
 import kotlin.time.Duration.Companion.days
@@ -100,6 +101,15 @@ class PendingDefinitionsTest {
         assertFalse(fillPending(words, offline, { OnlineResult.Unavailable }, unknown))
         assertTrue(words.find("glossable")!!.definitionPending)
         assertTrue(fillPending(words, offline, { OnlineResult.Found(Match("glossable", entries)) }, unknown))
+    }
+
+    @Test
+    fun theOfflineDictionaryNeedsNoConnection() = runTest {
+        save("laconic")
+        save("zzqqx")
+        fillFromDictionary(words, offline)
+        assertFalse(words.find("laconic")!!.definitionPending)
+        assertTrue(words.find("zzqqx")!!.definitionPending)
     }
 
     /** The real worker, with a word that needs no connection. */

@@ -38,6 +38,18 @@ fun merge(local: SavedWord, backup: SavedWord): SavedWord {
     return SavedWord(word, local.reviews + missing)
 }
 
+/** Like [merge], but also keeps both notes and all sentences, because the reader wrote each of them and asked for [deleted] back. */
+fun reunite(added: SavedWord, deleted: SavedWord): SavedWord {
+    val merged = merge(added, deleted)
+    val notes = listOf(deleted.word.note, added.word.note).filter(String::isNotBlank).distinct()
+    return merged.copy(
+        word = merged.word.copy(
+            note = notes.joinToString("\n"),
+            examples = (deleted.word.examples + added.word.examples).distinct(),
+        ),
+    )
+}
+
 private val Review.identity get() = Triple(reviewedAt, rating, kind)
 
 /** What an import does. [updated] is the part of [alreadyHere] that gained something from the backup. */

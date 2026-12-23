@@ -139,6 +139,17 @@ class OfflineDictionaryTest {
         assertEquals("laconic", sampleDictionary(directory).lookup("laconic")!!.word)
     }
 
+    /** The tables are fine here, but the text in them cannot be unpacked. */
+    @Test
+    fun damagedEntriesAreReplaced() = runTest {
+        dictionary.prepare()
+        val copy = directory.listFiles()!!.single()
+        SQLiteDatabase.openDatabase(copy.path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.execSQL("UPDATE entry SET data = zeroblob(length(data))")
+        }
+        assertEquals("laconic", sampleDictionary(directory).lookup("laconic")!!.word)
+    }
+
     /** The app's own dictionary may be the full one, and must be readable by this version of the app. */
     @Test
     fun theDictionaryInTheAppWorks() = runTest {

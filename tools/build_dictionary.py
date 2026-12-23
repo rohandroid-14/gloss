@@ -5,7 +5,7 @@ Source: English Wiktionary, extracted by kaikki.org. Text licence: CC BY-SA 4.0.
 Sample, committed to git, so that a fresh clone builds and its tests pass:
     python tools/build_dictionary.py --words tools/sample_words.txt --out app/dictionary/sample/dictionary.db
 
-Full dictionary, about 88 MB, too large for git (about 15 minutes and 2 GB of memory, a 530 MB download that is not stored):
+Full dictionary, about 90 MB, too large for git (about 15 minutes and 2 GB of memory, a 530 MB download that is not stored):
     python tools/build_dictionary.py --full --work <temporary folder> --out app/dictionary/full/dictionary.db
 
 app/dictionary/full/ is ignored by git. When dictionary.db is in it, Gradle packs that file instead of the
@@ -14,8 +14,9 @@ running the command again only repeats the second step. Delete it to fetch the l
 
 Tables. Ids run from the commonest word to the rarest, so ordering by id is ordering by commonness.
     entry(id, word, data)       One headword. data: raw deflate with the preset dictionary meta.zdict, of JSON
-                                [{p: part of speech, i: IPA, e: etymology, s: [{g: gloss, t: tags, x: examples}],
-                                y: synonyms}], usual meanings first. Empty fields are left out.
+                                [{p: part of speech, i: IPA, e: etymology, s: [{g: gloss, t: tags, x: examples,
+                                y: synonyms}], y: synonyms that Wiktionary does not tie to one meaning}],
+                                usual meanings first. Empty fields are left out.
     term(key, kind, id, word)   Everything that can be looked up. key must match dictionaryKey() in the app.
                                 kind 0: the headword itself; 1: its standard spelling in some countries (colour);
                                 2: an inflected form or other spelling; 3: a headword which is better known as a
@@ -265,6 +266,10 @@ def pick_ipa(sounds):
     return list(dict.fromkeys(uk[:1] + us[:1] if uk and us else [i for i, _ in good]))[:2]
 
 
+def similar(synonyms, word):
+    return [y for y in dict.fromkeys(synonyms) if y != word and len(y) < 40 and not re.search("[,:]", y)][:6]
+
+
 def compact(e):
     """Returns (data for the app, facts for ranking, links to other words)."""
     if e["p"] in SKIP_POS:
@@ -292,7 +297,7 @@ def compact(e):
         found.sort(key=lambda x: (x[1], len(x[0]) < 25, len(x[0]) > 140))
         labels = sorted((t for t in tags if t in LABEL_ORDER), key=LABEL_ORDER.get)[:4]
         senses.append({"g": shorten(gloss, 420), "t": [t.replace("-", " ") for t in labels],
-                       "x": list(dict.fromkeys(x for x, _ in found))[:2], "_tags": tags, "_y": s.get("y", []), "_nx": s.get("nx", 0),
+                       "x": list(dict.fromkeys(x for x, _ in found))[:2], "y": similar(s.get("y", []), e["w"]), "_tags": tags, "_nx": s.get("nx", 0),
                        "_special": bool(SPECIALIST & set(s.get("o", [])))})
     for form, tags in e["f"]:
         tags = set(tags)
@@ -306,12 +311,12 @@ def compact(e):
         return None, None, links
     senses.sort(key=lambda s: bool(s["_tags"] & LATER))
     usual = sum(not s["_tags"] & LATER for s in senses)
-    synonyms = [y for s in senses[:3] for y in s["_y"]] + e["y"]
+    tied = {y for s in e["s"] for y in s.get("y", [])}
     facts = {"word": e["w"], "pos": e["p"], "tr": e["tr"] + max((s.get("tr", 0) for s in e["s"]), default=0), "d": e["d"],
              "nx": sum(s["_nx"] for s in senses), "n": len(senses), "usual": usual, "tags": senses[0]["_tags"],
              "special": all(s["_special"] for s in senses)}
     data = {"p": e["p"], "i": pick_ipa(e["i"]), "e": etymology(e["e"], e["w"], 480), "s": senses[:10],
-            "y": [y for y in dict.fromkeys(synonyms) if y != e["w"] and "," not in y and len(y) < 40][:6]}
+            "y": similar([y for y in e["y"] if y not in tied], e["w"])}
     data = {k: v for k, v in data.items() if v}
     data["s"] = [{k: v for k, v in s.items() if v and k[0] != "_"} for s in data["s"]]
     return data, facts, links
@@ -587,7 +592,7 @@ if __name__ == "__main__":
     mode.add_argument("--words", help="text file, one word per line")
     mode.add_argument("--full", action="store_true")
     p.add_argument("--work", help="folder for the trimmed download (with --full)")
-    p.add_argument("--max-mb", type=float, default=88, help="size limit of the full dictionary; the least useful words are left out")
+    p.add_argument("--max-mb", type=float, default=90, help="size limit of the full dictionary; the least useful words are left out")
     p.add_argument("--out", required=True)
     a = p.parse_args()
     if a.full:

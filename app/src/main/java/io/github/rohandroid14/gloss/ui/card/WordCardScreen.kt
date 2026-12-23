@@ -132,7 +132,7 @@ private fun Top(word: Word, onBack: () -> Unit, onEdit: () -> Unit, onSpeak: () 
 private fun Pending() {
     Text("No meaning yet", Modifier.padding(top = 20.dp), style = GlossType.Large)
     Text(
-        "This word isn’t in the offline dictionary. Gloss will look for its meaning when you’re online.",
+        "Gloss hasn’t found this word yet. It will look for the meaning when you’re online.",
         Modifier.padding(top = 6.dp, bottom = 20.dp),
     )
 }
@@ -151,7 +151,7 @@ private fun Meanings(word: Word) {
     }
     val origin = word.entry?.etymology.orEmpty().ifEmpty { word.entries.firstNotNullOfOrNull { e -> e.etymology.ifEmpty { null } }.orEmpty() }
     if (origin.isNotEmpty()) Section("Origin") { Text(origin, Modifier.padding(top = 4.dp)) }
-    val synonyms = word.entry?.synonyms.orEmpty().filter { !it.equals(word.term, ignoreCase = true) }.distinct()
+    val synonyms = word.entry?.synonymsOf(sense).orEmpty().filter { !it.equals(word.term, ignoreCase = true) }
     if (synonyms.isNotEmpty()) Section("Similar words") { Text(synonyms.joinToString(", "), Modifier.padding(top = 4.dp)) }
 
     val others = meaningsOf(word.entries).filter { it.text !== sense }

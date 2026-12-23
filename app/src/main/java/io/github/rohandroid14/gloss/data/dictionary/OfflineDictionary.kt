@@ -3,11 +3,12 @@ package io.github.rohandroid14.gloss.data.dictionary
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteException
 import android.os.storage.StorageManager
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -80,18 +81,30 @@ class OfflineDictionary(
     }
 
     private suspend fun <T> read(block: suspend (Opened) -> T): T = withContext(Dispatchers.IO) {
+        var used: Opened? = null
         try {
-            block(open())
-        } catch (_: SQLiteException) {
+            block(open().also { used = it })
+        } catch (e: Exception) {
+            if (!e.isDamage) throw e
             // The copy was damaged. Take a new one from the app, once.
             lock.withLock {
-                opened?.db?.close()
-                opened = null
-                file.delete()
+                // Another lookup may have done so already.
+                if (opened == null || opened === used) {
+                    opened?.db?.close()
+                    opened = null
+                    file.delete()
+                }
             }
-            block(open())
+            try {
+                block(open())
+            } catch (e: Exception) {
+                throw if (e.isDamage) DictionaryUnavailableException(storageFull = false, neededBytes = 0, e) else e
+            }
         }.also { ensureActive() }
     }
+
+    /** Damage shows wherever it happens to be: in the tables, the compressed text or the JSON inside. */
+    private val Exception.isDamage: Boolean get() = this !is CancellationException && this !is IOException
 
     private suspend fun open(): Opened = lock.withLock {
         opened ?: Opened(SQLiteDatabase.openDatabase(file.unpack().path, null, SQLiteDatabase.OPEN_READONLY)).also { opened = it }

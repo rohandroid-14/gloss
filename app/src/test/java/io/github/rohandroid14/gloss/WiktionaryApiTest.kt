@@ -3,8 +3,15 @@ package io.github.rohandroid14.gloss
 import io.github.rohandroid14.gloss.data.dictionary.OnlineResult
 import io.github.rohandroid14.gloss.data.dictionary.WiktionaryApi
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -59,6 +66,15 @@ class WiktionaryApiTest {
         requests.clear()
         assertEquals("petrichor", api("colour" to "colour", "color" to "petrichor").find("colour").word)
         assertEquals(listOf("colour", "color"), requests)
+    }
+
+    @Test
+    fun aSlowServiceCanBeGivenUpAtOnce() = runBlocking {
+        val blocked = CountDownLatch(1)
+        val api = WiktionaryApi { blocked.await(20, TimeUnit.SECONDS); "{}" }
+        val time = measureTime { assertNull(withTimeoutOrNull(100) { api.lookup("petrichor") }) }
+        blocked.countDown()
+        assertTrue("took $time", time < 5.seconds)
     }
 
     @Test

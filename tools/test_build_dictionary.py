@@ -89,6 +89,14 @@ class BuildTest(unittest.TestCase):
         senses = look_up(self.build(word), "w")[1][0]["s"]
         self.assertEqual(senses, [{"g": "A usual meaning."}, {"g": "An old meaning.", "t": ["obsolete"]}])
 
+    def test_synonyms_stay_with_their_meaning(self):
+        word = b.trim({"word": "sanction", "pos": "noun", "synonyms": [{"word": "consent"}, {"word": "ratification"}], "senses": [
+            {"glosses": ["Approval."], "synonyms": [{"word": "consent"}, {"word": "sanction"}, {"word": "Thesaurus:approval"}]},
+            {"glosses": ["A penalty."]}]})
+        entry = look_up(self.build(word), "sanction")[1][0]
+        self.assertEqual(entry["s"], [{"g": "Approval.", "y": ["consent"]}, {"g": "A penalty."}])
+        self.assertEqual(entry["y"], ["ratification"])
+
     def test_fingerprint_follows_the_content(self):
         prints = [self.build(entry("w", gloss=g)).execute("PRAGMA user_version").fetchone()[0] for g in ("One.", "One.", "Two.")]
         self.assertEqual(prints[0], prints[1])
