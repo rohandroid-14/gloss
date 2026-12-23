@@ -69,6 +69,22 @@ class NavigationTest {
     }
 
     @Test
+    fun aWordCannotBeOpenedOnceTheLibraryIsBeingLeft() {
+        add("halcyon", "a calm time")
+        open(MainActivity.intent(app, Routes.LIBRARY)).use {
+            waitFor("halcyon")
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithContentDescription("Settings").performClick()
+            compose.mainClock.advanceTimeBy(60)
+            compose.onNodeWithText("halcyon").performClick()
+            compose.mainClock.autoAdvance = true
+            waitFor("About Gloss")
+            compose.waitForIdle()
+            compose.onNodeWithText("Delete halcyon").assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun theWidgetAsksBeforeDroppingWhatIsBeingWritten() {
         val first = add("halcyon", "a calm time")
         val second = add("perfidy", "a breach of trust")

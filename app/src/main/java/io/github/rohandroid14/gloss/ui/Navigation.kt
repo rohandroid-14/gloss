@@ -84,7 +84,8 @@ fun GlossNavigation(app: GlossApp, requested: String?, onRequestHandled: () -> U
         if (Tab.entries.any { it.route == target }) nav.openTab(target)
         else nav.navigate(target) { launchSingleTop = true }
     }
-    // A screen that is already sliding away can still be tapped, and must not close the one behind it.
+    // A screen that is already fading away can still be tapped. It must not close or cover the next one.
+    fun go(from: NavBackStackEntry): (String) -> Unit = { if (nav.currentBackStackEntry?.id == from.id) go(it) }
     fun back(from: NavBackStackEntry): () -> Unit = { if (nav.currentBackStackEntry?.id == from.id) nav.popBackStack() }
     fun replace(from: NavBackStackEntry): (Long) -> Unit = { id ->
         if (nav.currentBackStackEntry?.id == from.id) nav.navigate(Routes.word(id)) { popUpTo(from.destination.id) { inclusive = true } }
@@ -117,18 +118,18 @@ fun GlossNavigation(app: GlossApp, requested: String?, onRequestHandled: () -> U
             enterTransition = { fadeIn(tween(CHANGE_MILLIS)) },
             exitTransition = { fadeOut(tween(CHANGE_MILLIS)) },
         ) {
-            composable(Routes.LIBRARY) { LibraryScreen(app, go, tabPadding) }
-            composable(Routes.CARDS) { FlashcardsScreen(app, go, tabPadding) }
-            composable(Routes.QUIZ) { QuizScreen(app, go, tabPadding) }
-            composable(Routes.TRACKER) { TrackerScreen(app, go, tabPadding) }
+            composable(Routes.LIBRARY) { LibraryScreen(app, go(it), tabPadding) }
+            composable(Routes.CARDS) { FlashcardsScreen(app, go(it), tabPadding) }
+            composable(Routes.QUIZ) { QuizScreen(app, go(it), tabPadding) }
+            composable(Routes.TRACKER) { TrackerScreen(app, go(it), tabPadding) }
             composable(Routes.REVIEW) { ReviewScreen(app, back(it)) }
-            composable(Routes.BROWSE) { BrowseScreen(app, go, back(it)) }
+            composable(Routes.BROWSE) { BrowseScreen(app, go(it), back(it)) }
             composable(Routes.QUIZ_SESSION) { QuizSessionScreen(app, back(it)) }
             composable(Routes.SETTINGS) { SettingsScreen(app, back(it)) }
             composable(Routes.ADD) {
                 AddScreen(app, onClose = back(it), onOpen = replace(it), onUnsaved = { state -> unsaved = state })
             }
-            composable("word/{id}", idArgument) { WordCardScreen(app, it.wordId, go, back(it)) }
+            composable("word/{id}", idArgument) { WordCardScreen(app, it.wordId, go(it), back(it)) }
             composable(EDIT_WORD, idArgument) {
                 EditWordScreen(app, it.wordId, onBack = back(it), onOpen = replace(it), onUnsaved = { state -> unsaved = state })
             }
