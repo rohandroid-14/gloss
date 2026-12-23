@@ -75,8 +75,13 @@ class FakeWordDao(vararg start: Word) : WordDao {
     override suspend fun pending(): List<Word> = stored.value.filter { it.definitionPending }
 
     override suspend fun insert(review: Review): Long {
-        reviews.value += review
-        return reviews.value.size.toLong()
+        val id = (reviews.value.maxOfOrNull { it.id } ?: 0) + 1
+        reviews.value += review.copy(id = id)
+        return id
+    }
+
+    override suspend fun deleteReview(id: Long) {
+        reviews.value = reviews.value.filter { it.id != id }
     }
 
     override suspend fun insertReviews(reviews: List<Review>) {
