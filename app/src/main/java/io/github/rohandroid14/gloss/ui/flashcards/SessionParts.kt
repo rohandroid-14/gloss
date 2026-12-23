@@ -65,7 +65,7 @@ fun SessionScreen(content: @Composable ColumnScope.() -> Unit) {
 fun SessionHeader(progress: String, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     SectionHeader(Modifier.statusBarsPadding().padding(bottom = 10.dp)) {
         actions()
-        Text(progress, Modifier.weight(1f, fill = false), style = GlossType.Small, textAlign = TextAlign.End)
+        Text(progress, Modifier.weight(1f), style = GlossType.Small, textAlign = TextAlign.End)
         BarButton(GlossIcons.Close, "Close", onClose, Modifier.offset(x = 11.dp))
     }
 }

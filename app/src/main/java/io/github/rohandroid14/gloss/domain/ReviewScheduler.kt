@@ -30,8 +30,16 @@ data class Schedule(
             else -> LearningState.LEARNING
         }
 
+    /**
+     * A review in the future, or a gap longer than any rating gives, means the phone's clock was wrong at the time.
+     * Such a word counts as due, or it would stay hidden until that date.
+     */
+    fun isDue(now: Long): Boolean =
+        dueAt <= now || dueAt - now > (ReviewScheduler.MAX_DAYS + 1) * DAY || (lastReviewedAt ?: now) - now > DAY
+
     companion object {
         const val MEMORIZED_DAYS = 21
+        private const val DAY = 86_400_000L
     }
 }
 

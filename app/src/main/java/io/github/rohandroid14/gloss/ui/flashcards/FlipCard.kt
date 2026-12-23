@@ -17,12 +17,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -35,12 +42,21 @@ import io.github.rohandroid14.gloss.ui.components.GlossIcons
 import io.github.rohandroid14.gloss.ui.components.Rule
 import io.github.rohandroid14.gloss.ui.theme.Gloss
 import io.github.rohandroid14.gloss.ui.theme.GlossType
+import kotlin.math.roundToInt
 
 /** The word on one side, its meaning on the other. Compose skips the turn when animations are off. */
 @Composable
 fun FlipCard(word: Word, flipped: Boolean, onFlip: () -> Unit, onSpeak: () -> Unit, modifier: Modifier = Modifier) {
     val angle by animateFloatAsState(if (flipped) 180f else 0f, tween(380), label = "flip")
     val answer = angle > 90f
+    val scroll = rememberScrollState()
+    var wordTop by remember { mutableIntStateOf(0) }
+    // Where the answer does not fit, start at the word instead of the space above it.
+    LaunchedEffect(answer) {
+        if (!answer) return@LaunchedEffect
+        withFrameNanos { } // the answer has to be laid out before there is anything to scroll
+        scroll.scrollTo(wordTop)
+    }
     Column(
         modifier
             .graphicsLayer {
@@ -50,7 +66,7 @@ fun FlipCard(word: Word, flipped: Boolean, onFlip: () -> Unit, onSpeak: () -> Un
             .fillMaxSize()
             .background(stateColor(word.state))
             .then(if (flipped) Modifier else Modifier.clickable(onClickLabel = "Show meaning", onClick = onFlip))
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(26.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -63,7 +79,7 @@ fun FlipCard(word: Word, flipped: Boolean, onFlip: () -> Unit, onSpeak: () -> Un
             Spacer(Modifier.weight(1f))
             BarButton(GlossIcons.Sound, "Say the word", onSpeak, Modifier.offset(x = 11.dp))
         }
-        Column(Modifier.padding(top = 26.dp)) {
+        Column(Modifier.padding(top = 26.dp).onPlaced { wordTop = it.positionInParent().y.roundToInt() }) {
             FittedWord(word.term)
             if (answer) Answer(word)
         }

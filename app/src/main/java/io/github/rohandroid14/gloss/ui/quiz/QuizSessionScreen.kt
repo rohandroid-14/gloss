@@ -104,7 +104,7 @@ private fun Prompt(question: QuizQuestion, answered: Boolean, onSpeak: () -> Uni
     Column(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 16.dp, bottom = 26.dp)) {
         val lead = when (question.kind) {
             QuestionKind.MEANING_OF_WORD -> "What does this word mean?"
-            QuestionKind.WORD_FOR_MEANING -> "Which word means"
+            QuestionKind.WORD_FOR_MEANING -> if (readsOn(question.prompt)) "Which word means" else "Which word has this meaning?"
             QuestionKind.FILL_THE_BLANK -> "Which word is missing?"
         }
         Text(lead, Modifier.padding(bottom = 10.dp))
@@ -115,7 +115,8 @@ private fun Prompt(question: QuizQuestion, answered: Boolean, onSpeak: () -> Uni
             }
         } else {
             val shown = when {
-                question.kind == QuestionKind.WORD_FOR_MEANING -> asQuestion(question.prompt)
+                question.kind == QuestionKind.WORD_FOR_MEANING && readsOn(question.prompt) ->
+                    question.prompt.replaceFirstChar(Char::lowercaseChar) + "?"
                 answered -> question.solved
                 else -> question.prompt
             }
@@ -138,11 +139,11 @@ private fun promptStyle(text: String): TextStyle = when {
 
 private val smallWords = setOf("a", "an", "the", "to", "of", "in", "with", "having", "not", "using", "being", "very")
 
-/** "A whispering sound" reads on from "Which word means" as "a whispering sound?" */
-private fun asQuestion(meaning: String): String {
-    val first = meaning.substringBefore(' ').lowercase()
-    return (if (first in smallWords) meaning.replaceFirstChar(Char::lowercaseChar) else meaning) + "?"
-}
+/**
+ * "A whispering sound" can follow "Which word means" as "a whispering sound?". Other first words keep their
+ * capital, because it may belong to a name.
+ */
+private fun readsOn(meaning: String) = meaning.substringBefore(' ').lowercase() in smallWords
 
 @Composable
 private fun Options(question: QuizQuestion, chosen: Int?, band: Dp, onChoose: (Int) -> Unit) {
@@ -209,7 +210,7 @@ private fun Result(state: QuizState, onNext: () -> Unit) {
         if (!state.correct && question.kind != QuestionKind.MEANING_OF_WORD) {
             append(" It is ${question.options[question.answer]}.")
         }
-        if (state.back.isNotEmpty()) append(" Back ${state.back}")
+        if (state.back.isNotEmpty()) append(" Back ${state.back.replace(' ', '\u00A0')}")
     }
     Row(
         Modifier

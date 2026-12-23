@@ -13,6 +13,7 @@ import java.time.ZoneId
 import java.util.TimeZone
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -209,6 +210,21 @@ class ReviewSchedulerTest {
             assertEquals(at("2025-03-26T00:00"), result.dueAt)
         }
         assertEquals(now + 600_000, next(schedule, Rating.AGAIN, now).dueAt)
+    }
+
+    @Test
+    fun wordReviewedUnderAWrongClockIsNotLost() {
+        val now = at("2026-06-10T12:00")
+        val wrong = next(Schedule(dueAt = now), Rating.HARD, at("2026-09-01T12:00"))
+        assertTrue(wrong.isDue(now))
+        assertTrue(Schedule(dueAt = at("2036-06-10T12:00")).isDue(now))
+
+        val longest = next(known(365), Rating.EASY, now)
+        assertFalse(longest.isDue(now))
+        assertFalse(next(Schedule(dueAt = now), Rating.AGAIN, now).isDue(now))
+        assertTrue(longest.isDue(longest.dueAt))
+        // Flying west can put the last review a few hours ahead of a corrected clock.
+        assertFalse(next(known(10), Rating.GOOD, now + 3_600_000).isDue(now))
     }
 
     @Test
