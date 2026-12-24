@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -159,7 +160,7 @@ private fun SourcesBlock(stats: Stats) = Block(Gloss.colors.background) {
 private fun SourceRow(source: SourceCount) {
     Row(Modifier.semantics(mergeDescendants = true) {}.padding(vertical = 12.dp)) {
         Column(Modifier.weight(1f)) {
-            Text(source.title, style = GlossType.Word)
+            Text(source.title, style = GlossType.Word, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(source.type.label, style = GlossType.Small)
         }
         Text("${source.count} ${words(source.count)}", Modifier.padding(start = 16.dp, top = 11.dp), style = GlossType.Small)

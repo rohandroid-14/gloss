@@ -40,7 +40,7 @@ import io.github.rohandroid14.gloss.ui.theme.GlossType
 
 /** Search, order and filters, in place of the library's title. */
 @Composable
-fun FindBar(query: LibraryQuery, sources: List<Source>, onChange: (LibraryQuery) -> Unit, onClose: () -> Unit) {
+fun FindBar(query: LibraryQuery, sources: List<Source>, onChange: (LibraryQuery.() -> LibraryQuery) -> Unit, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     var opened by rememberSaveable { mutableStateOf(false) }
@@ -52,7 +52,7 @@ fun FindBar(query: LibraryQuery, sources: List<Source>, onChange: (LibraryQuery)
         Row(Modifier.padding(start = 26.dp, end = 14.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             PlainField(
                 value = query.text,
-                onChange = { onChange(query.copy(text = it)) },
+                onChange = { text -> onChange { copy(text = text) } },
                 hint = "Word, meaning, note or source",
                 label = "Search your words",
                 style = GlossType.Large,
@@ -66,8 +66,8 @@ fun FindBar(query: LibraryQuery, sources: List<Source>, onChange: (LibraryQuery)
             Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 26.dp),
             Arrangement.spacedBy(8.dp),
         ) {
-            Menu(query.sort.label, query.sort != LibrarySort.NEWEST, LibrarySort.entries, query.sort, LibrarySort::label) {
-                onChange(query.copy(sort = it))
+            Menu(query.sort.label, query.sort != LibrarySort.NEWEST, LibrarySort.entries, query.sort, LibrarySort::label) { sort ->
+                onChange { copy(sort = sort) }
             }
             Menu(
                 query.state?.label ?: "All stages",
@@ -75,7 +75,7 @@ fun FindBar(query: LibraryQuery, sources: List<Source>, onChange: (LibraryQuery)
                 listOf(null) + LearningState.entries,
                 query.state,
                 { it?.label ?: "All stages" },
-            ) { onChange(query.copy(state = it)) }
+            ) { state -> onChange { copy(state = state) } }
             if (sources.isNotEmpty()) {
                 Menu(
                     query.source ?: "All sources",
@@ -83,7 +83,7 @@ fun FindBar(query: LibraryQuery, sources: List<Source>, onChange: (LibraryQuery)
                     listOf(null) + sources.map(Source::title),
                     query.source,
                     { it ?: "All sources" },
-                ) { onChange(query.copy(source = it)) }
+                ) { source -> onChange { copy(source = source) } }
             }
         }
     }

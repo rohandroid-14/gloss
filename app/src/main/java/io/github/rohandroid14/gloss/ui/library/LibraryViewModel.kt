@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.serialization.json.Json
 
 data class LibraryState(
@@ -57,9 +58,11 @@ class LibraryViewModel(
         LibraryState(all.size, all.count { it.isDue(now) }, all.matching(query), sourcesOf(all), query, now)
     }.flowOn(background).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun search(query: LibraryQuery) {
-        _query.value = query
-        kept[QUERY] = Json.encodeToString(query)
+    fun search(query: LibraryQuery) = search { query }
+
+    /** Works on the latest query, which the screen may not have received yet. */
+    fun search(edit: LibraryQuery.() -> LibraryQuery) {
+        kept[QUERY] = Json.encodeToString(_query.updateAndGet(edit))
     }
 
     private companion object {

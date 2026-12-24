@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -118,23 +119,26 @@ val DockHeight = 74.dp
 /** Floating navigation with the add button raised in the middle, within reach of either thumb. */
 @Composable
 fun Dock(selected: Tab?, onSelect: (Tab) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(horizontal = 34.dp), contentAlignment = Alignment.Center) {
+    // Narrow screens and large display sizes leave less room; every tab stays easy to tap.
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val side = ((maxWidth - 308.dp) / 2).coerceIn(12.dp, 34.dp)
         Row(
             Modifier
+                .padding(horizontal = side)
                 .fillMaxWidth()
                 .height(DockHeight)
                 .clip(RoundedCornerShape(40.dp))
                 .background(Gloss.colors.surface)
                 .border(1.5.dp, Gloss.colors.ink, RoundedCornerShape(40.dp))
                 .padding(horizontal = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Tab.entries.forEachIndexed { index, tab ->
                 if (index == 2) Box(Modifier.size(72.dp))
                 Box(
                     Modifier
-                        .size(56.dp)
+                        .weight(1f)
+                        .height(56.dp)
                         .clip(CircleShape)
                         .selectable(tab == selected, role = Role.Tab) { onSelect(tab) },
                     contentAlignment = Alignment.Center,

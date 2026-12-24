@@ -12,6 +12,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -32,6 +36,37 @@ import io.github.rohandroid14.gloss.ui.components.Rule
 import io.github.rohandroid14.gloss.ui.theme.Gloss
 import io.github.rohandroid14.gloss.ui.theme.GlossType
 
+/**
+ * What a text field shows. Screens hand typed text back a moment later, when the reader may have typed more. Showing
+ * that older text would lose letters, so only text that did not come from this field replaces what is shown.
+ */
+internal class TypedText(text: String) {
+    var shown by mutableStateOf(text)
+        private set
+    private var received = text
+
+    /** Typed, but not handed back yet. */
+    private val underWay = ArrayDeque<String>()
+
+    fun type(text: String) {
+        if (text != shown) underWay += text
+        shown = text
+    }
+
+    fun receive(text: String) {
+        if (text == received) return
+        received = text
+        val index = underWay.indexOf(text)
+        if (index >= 0) {
+            // Quick changes may be handed back as one.
+            repeat(index + 1) { underWay.removeFirst() }
+        } else {
+            underWay.clear()
+            shown = text
+        }
+    }
+}
+
 /** The app's plain text input: no box, just text. [label] is read out by screen readers. */
 @Composable
 fun PlainField(
@@ -45,9 +80,14 @@ fun PlainField(
     capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences,
     onSearch: (() -> Unit)? = null,
 ) {
+    val typed = remember { TypedText(value) }
+    typed.receive(value)
     BasicTextField(
-        value = value,
-        onValueChange = onChange,
+        value = typed.shown,
+        onValueChange = {
+            typed.type(it)
+            onChange(it)
+        },
         modifier = modifier.semantics { contentDescription = label },
         textStyle = style.copy(color = Gloss.colors.ink),
         singleLine = singleLine,
@@ -59,7 +99,7 @@ fun PlainField(
         keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
         decorationBox = { input ->
             Box(contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) {
+                if (typed.shown.isEmpty()) {
                     Text(hint, style = style, color = Gloss.colors.ink.copy(alpha = 0.65f), maxLines = if (singleLine) 1 else 2)
                 }
                 input()

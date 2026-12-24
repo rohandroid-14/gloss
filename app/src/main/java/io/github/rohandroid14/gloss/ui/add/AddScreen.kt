@@ -1,5 +1,6 @@
 package io.github.rohandroid14.gloss.ui.add
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -258,11 +259,15 @@ private fun ChosenMeaning(state: AddState, onChange: (Match) -> Unit) {
     val count = chosen.entries.sumOf { it.senses.size }
     if (state.settled || !state.canSave || count < 2) return
     val meaning = chosen.entries.getOrNull(state.entryIndex)?.senses?.getOrNull(state.senseIndex) ?: return
-    Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Rule()
+    Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(meaning.gloss, Modifier.weight(1f).padding(end = 16.dp), style = GlossType.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
         LinkButton("$count meanings", { onChange(chosen) }, alignment = Alignment.CenterEnd)
     }
 }
+
+/** "Done" appears where the button that opened this screen was, so the second tap of a double tap does not count. */
+private const val DOUBLE_TAP = 400L
 
 /** The main action, always at the bottom within reach of a thumb. */
 @Composable
@@ -278,6 +283,7 @@ private fun Actions(
     val existing = state.existingId
     val wordHearing = if (dictation.target is AddTarget.Form) Hearing.Off else dictation.hearing
     val problem = (wordHearing as? Hearing.Failed)?.problem
+    val shownAt = remember { SystemClock.uptimeMillis() }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 14.dp),
         Arrangement.spacedBy(12.dp),
@@ -289,7 +295,7 @@ private fun Actions(
             chosen != null -> PrimaryButton(
                 if (chosen.entries.isEmpty()) "Save anyway" else "Save ${chosen.word}", model::save, wide,
             )
-            wordHearing.active -> PrimaryButton("Done", model.dictation::finish, wide)
+            wordHearing.active -> PrimaryButton("Done", { if (SystemClock.uptimeMillis() - shownAt > DOUBLE_TAP) model.dictation.finish() }, wide)
             problem == SpeechProblem.NO_PERMISSION && dictation.openSettings -> PrimaryButton("Open settings", mic::openSettings, wide)
             state.typing -> PrimaryButton("Spell it aloud", { listen(AddTarget.Spelling) }, wide)
             problem == SpeechProblem.NO_RECOGNIZER -> PrimaryButton("Type the word", model::useKeyboard, wide)
