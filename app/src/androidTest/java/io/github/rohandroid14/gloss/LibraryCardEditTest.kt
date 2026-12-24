@@ -1,5 +1,6 @@
 package io.github.rohandroid14.gloss
 
+import android.view.WindowInsets
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
@@ -76,15 +77,27 @@ class LibraryCardEditTest {
         }
     }
 
+    /** The keyboard pushes buttons up as it opens, so a tap in that moment would miss them. */
+    private fun ActivityScenario<MainActivity>.waitForKeyboard() {
+        compose.waitUntil(5_000) {
+            var open = false
+            onActivity { open = it.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime()) }
+            open
+        }
+        Thread.sleep(600)
+        compose.waitForIdle()
+    }
+
     @Test
     fun editChangesMeaningAndText() {
         val id = add("laconic", "Middlemarch", "The uncle")
-        open(Routes.word(id)).use {
+        open(Routes.word(id)).use { screen ->
             waitFor("Edit")
             compose.onNodeWithText("Edit").performClick()
             waitFor("Save changes")
             compose.onNodeWithText("Laid-back; casual; not intense.").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Note").performScrollTo().performTextReplacement("The other uncle")
+            screen.waitForKeyboard()
             compose.onNodeWithText("Add a sentence").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Sentence 1").performScrollTo().performTextInput("A laconic nod.")
             compose.onNodeWithText("Save changes").performClick()

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -67,39 +68,46 @@ fun LibraryScreen(app: GlossApp, go: (String) -> Unit, contentPadding: PaddingVa
     BackHandler(enabled = finding, onBack = stopFinding)
     LaunchedEffect(state?.query) { if (finding) list.scrollToItem(0) }
 
-    LazyColumn(Modifier.fillMaxSize().imePadding(), list, contentPadding) {
-        val library = state
-        item(key = "top") {
-            if (finding) {
-                FindBar(query, library?.sources.orEmpty(), model::search, stopFinding)
-            } else {
-                SectionHeader {
-                    if (library != null && library.total > 0) BarButton(GlossIcons.Search, "Search and sort", { finding = true })
-                    BarButton(GlossIcons.Settings, "Settings", { go(Routes.SETTINGS) })
-                    if (library != null && library.due > 0) {
-                        Pill("${library.due} due", Modifier.padding(start = 6.dp)) { go(Routes.REVIEW) }
+    Column(Modifier.fillMaxSize().imePadding()) {
+        // Not part of the list, which scrolls to the top after each letter; the next key press would get lost.
+        if (finding) {
+            Box(Modifier.padding(top = contentPadding.calculateTopPadding())) {
+                FindBar(query, state?.sources.orEmpty(), model::search, stopFinding)
+            }
+        }
+        val listPadding = if (finding) PaddingValues(bottom = contentPadding.calculateBottomPadding()) else contentPadding
+        LazyColumn(Modifier.fillMaxSize(), list, listPadding) {
+            val library = state
+            item(key = "top") {
+                if (!finding) {
+                    SectionHeader {
+                        if (library != null && library.total > 0) BarButton(GlossIcons.Search, "Search and sort", { finding = true })
+                        BarButton(GlossIcons.Settings, "Settings", { go(Routes.SETTINGS) })
+                        if (library != null && library.due > 0) {
+                            Pill("${library.due} due", Modifier.padding(start = 6.dp)) { go(Routes.REVIEW) }
+                        }
                     }
                 }
+                if (library != null) Title(library, finding)
             }
-            if (library != null) Title(library, finding)
-        }
-        if (library == null) return@LazyColumn
-        when {
-            library.total == 0 -> item(key = "empty") { Empty() }
-            library.shown.isEmpty() -> item(key = "none") { NoResults { model.search(LibraryQuery(sort = query.sort)) } }
-        }
-        // The big block is about what was just read, so it only leads the plain, newest-first list.
-        val latest = library.shown.firstOrNull()
-            ?.takeIf { !finding && !library.query.narrows && library.query.sort == LibrarySort.NEWEST }
-        if (latest != null) {
-            item(key = "latest") {
-                LatestWord(latest, isSameDay(latest.addedAt, library.now), { onOpen(latest) }) { app.speaker.speak(latest.term) }
+            if (library == null) return@LazyColumn
+            when {
+                library.total == 0 -> item(key = "empty") { Empty() }
+                library.shown.isEmpty() -> item(key = "none") { NoResults { model.search(LibraryQuery(sort = query.sort)) } }
             }
-        } else if (library.shown.isNotEmpty()) {
-            item(key = "line") { Rule() }
-        }
-        items(if (latest != null) library.shown.drop(1) else library.shown, key = Word::id, contentType = { "word" }) { word ->
-            WordRow(word) { onOpen(word) }
+            // The big block is about what was just read, so it only leads the plain, newest-first list.
+            val latest = library.shown.firstOrNull()
+                ?.takeIf { !finding && !library.query.narrows && library.query.sort == LibrarySort.NEWEST }
+            if (latest != null) {
+                item(key = "latest") {
+                    LatestWord(latest, isSameDay(latest.addedAt, library.now), { onOpen(latest) }) { app.speaker.speak(latest.term) }
+                }
+            } else if (library.shown.isNotEmpty()) {
+                item(key = "line") { Rule() }
+            }
+            items(if (latest != null) library.shown.drop(1) else library.shown, key = Word::id, contentType = { "word" }) { word ->
+                WordRow(word) { onOpen(word) }
+            }
         }
     }
     StatusBarCover(Gloss.colors.background)
