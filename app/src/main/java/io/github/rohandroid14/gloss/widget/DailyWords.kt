@@ -25,14 +25,6 @@ class DailyWords(context: Context) {
         after.find { it.day == today }?.let { pick -> words.find { it.id == pick.wordId } }
     }
 
-    /** Cycles [today]'s widget pick to the next usable word in [words], wrapping around. */
-    fun advance(today: LocalDate, words: List<Word>): Word? = synchronized(lock) {
-        val before = history()
-        val (after, next) = advanceHistory(before, words, today)
-        if (after != before) save(after)
-        next
-    }
-
     private fun save(picks: List<DailyPick>) {
         prefs.edit { putString(KEY, picks.joinToString(",") { "${it.day.toEpochDay()}:${it.wordId}" }) }
     }
@@ -55,38 +47,8 @@ class DailyWords(context: Context) {
     }
 }
 
-private const val REMEMBERED = 400
-
-internal fun advanceHistory(history: List<DailyPick>, words: List<Word>, today: LocalDate): Pair<List<DailyPick>, Word?> {
-    val usable = words.filterNot { it.definitionPending }
-    if (usable.isEmpty()) return history to null
-    if (usable.size == 1) {
-        val only = usable[0]
-        return replaceToday(history, today, only.id) to only
-    }
-    val currentList = DailyWord.choose(history, words, today)
-    val currentId = currentList.find { it.day == today }?.wordId
-    val currentIndex = usable.indexOfFirst { it.id == currentId }
-    val nextIndex = if (currentIndex == -1) 0 else (currentIndex + 1) % usable.size
-    val next = usable[nextIndex]
-    return replaceToday(currentList, today, next.id) to next
-}
-
-private fun replaceToday(history: List<DailyPick>, today: LocalDate, wordId: Long): List<DailyPick> {
-    if (history.size <= REMEMBERED && history.any { it.day == today && it.wordId == wordId }) return history
-    return (history.filter { it.day != today } + DailyPick(today, wordId))
-        .sortedBy { it.day }
-        .takeLast(REMEMBERED)
-}
-
 suspend fun GlossApp.wordOfTheDay(zone: ZoneId = ZoneId.systemDefault()): Word? {
     val all = words.all.first()
     val today = localDate(words.now(), zone)
     return withContext(Dispatchers.IO) { DailyWords(this@wordOfTheDay).wordFor(today, all) }
-}
-
-suspend fun GlossApp.nextWidgetWord(zone: ZoneId = ZoneId.systemDefault()): Word? {
-    val all = words.all.first()
-    val today = localDate(words.now(), zone)
-    return withContext(Dispatchers.IO) { DailyWords(this@nextWidgetWord).advance(today, all) }
 }

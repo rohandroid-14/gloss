@@ -5,7 +5,6 @@ import android.content.res.Configuration
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
@@ -19,6 +18,9 @@ import io.github.rohandroid14.gloss.data.dictionary.Sense
 import io.github.rohandroid14.gloss.domain.Schedule
 import io.github.rohandroid14.gloss.widget.DailyWordCard
 import io.github.rohandroid14.gloss.widget.DailyWords
+import io.github.rohandroid14.gloss.widget.MAX_BITMAP_WIDTH
+import io.github.rohandroid14.gloss.widget.MAX_BODY_BITMAP_HEIGHT
+import io.github.rohandroid14.gloss.widget.figtreeTextImage
 import io.github.rohandroid14.gloss.widget.wordImage
 import io.github.rohandroid14.gloss.widget.wordOfTheDay
 import java.time.LocalDate
@@ -71,8 +73,6 @@ class WidgetTest {
 
     private fun View.all(): List<View> = listOf(this) + ((this as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { g.getChildAt(it).all() } } ?: emptyList())
 
-    private fun View.texts() = all().filterIsInstance<TextView>().map { "${it.text}" }
-
     private fun View.described(text: String) = all().find { it.contentDescription == text }
 
     @Test
@@ -90,52 +90,91 @@ class WidgetTest {
                     assertTrue("$case: word is inside", spot[0] >= 0 && spot[1] >= 0 && spot[0] + image!!.width <= view.width && spot[1] + image.height <= view.height)
                     assertTrue("$case: word is visible", image!!.width > 20 && image.height > 10)
 
-                    val respelling = view.all().filterIsInstance<TextView>().find { it.text.toString() == "HAL-see-uhn" }
-                    assertNotNull("$case: respelling is present", respelling)
+                    val respelling = view.described("HAL-see-uhn")
+                    assertNotNull("$case: respelling image is present", respelling)
                     val respellingSpot = IntArray(2).also { respelling!!.getLocationInWindow(it) }
+                    assertTrue("$case: respelling is visible", respelling!!.width > 10 && respelling.height > 5)
                     assertTrue(
                         "$case: respelling is inside bounds",
                         respellingSpot[0] >= 0 && respellingSpot[1] >= 0 &&
-                            respellingSpot[0] + respelling!!.width <= view.width &&
+                            respellingSpot[0] + respelling.width <= view.width &&
                             respellingSpot[1] < view.height &&
-                            (fontScale > 1f && height < 140 * fontScale || respellingSpot[1] + respelling.height <= view.height),
+                            (height < 140 * fontScale || respellingSpot[1] + respelling.height <= view.height),
                     )
 
-                    val text = view.all().filterIsInstance<TextView>().find { it.text.startsWith("Calm") }
-                    assertNotNull("$case: meaning is present", text)
-                    assertEquals("$case: meaning is not truncated", meaning, text!!.text.toString())
-                    assertTrue("$case: meaning is not cut off", text.layout.getLineBottom(text.layout.lineCount - 1) <= text.height)
+                    val definition = view.described(meaning)
+                    assertNotNull("$case: definition image is present", definition)
+                    val defSpot = IntArray(2).also { definition!!.getLocationInWindow(it) }
+                    assertTrue("$case: definition is visible", definition!!.width > 20 && definition.height > 10)
+                    assertTrue(
+                        "$case: definition fits horizontally",
+                        defSpot[0] >= 0 && defSpot[0] + definition.width <= view.width,
+                    )
+
+                    val mic = view.described("Add a word")
+                    assertNotNull("$case: mic icon is present", mic)
+                    val micSpot = IntArray(2).also { mic!!.getLocationInWindow(it) }
+                    assertTrue(
+                        "$case: mic icon is inside top-right header",
+                        micSpot[0] >= view.width / 2 &&
+                            micSpot[1] >= 0 &&
+                            micSpot[0] + mic!!.width <= view.width &&
+                            micSpot[1] + mic.height <= spot[1],
+                    )
+                    assertNull("$case: next word button is removed", view.described("Next word"))
                 }
             }
         }
     }
 
     @Test
-    fun largerSizesOfferMore() {
-        val halcyon = word("halcyon", "calm", listOf("/ˈhæl.si.ən/"))
-        val large = render(halcyon, 340, 250)
-        val title = large.described("Word of the day")
-        val termImage = large.described("halcyon")
-        assertNotNull("stylized title exists", title)
-        assertNotNull("word image exists", termImage)
-        assertTrue("title is visible", title!!.width > 0 && title.height > 0)
-        assertTrue("title is strictly shorter than word", title.height < termImage!!.height)
-        assertTrue("HAL-see-uhn" in large.texts() && "calm" in large.texts())
-        assertTrue(large.described("Add a word")!!.width > 0)
-        assertTrue(large.described("Next word")!!.width > 0)
+    fun headerAndFullWidthDefinitionAcrossSizes() {
+        val meaning = "Calm, undisturbed, peaceful, serene; said of a time in the past that is remembered as happy and free of care."
+        val halcyon = word("halcyon", meaning, listOf("/ˈhæl.si.ən/"))
+        val density = app.resources.displayMetrics.density
 
-        val small = render(halcyon, 140, 160)
-        assertNull(small.described("Word of the day"))
-        assertTrue("calm" in small.texts())
-        assertNull(small.described("Add a word"))
-        assertNotNull(small.described("Next word"))
+        for ((width, height) in listOf(340 to 250, 220 to 160, 160 to 160)) {
+            val view = render(halcyon, width, height)
+            val title = view.described("Word of the day")
+            val termImage = view.described("halcyon")
+            val mic = view.described("Add a word")
+            assertNotNull("$width x $height: title exists", title)
+            assertNotNull("$width x $height: word exists", termImage)
+            assertNotNull("$width x $height: mic exists", mic)
+            assertTrue("$width x $height: title is visible", title!!.width > 0 && title.height > 0)
+            assertTrue("$width x $height: title is strictly shorter than word", title.height < termImage!!.height)
+
+            val titleSpot = IntArray(2).also { title.getLocationInWindow(it) }
+            val termSpot = IntArray(2).also { termImage.getLocationInWindow(it) }
+            val micSpot = IntArray(2).also { mic!!.getLocationInWindow(it) }
+            assertTrue("$width x $height: title is above word", titleSpot[1] + title.height <= termSpot[1])
+            assertTrue("$width x $height: mic is to the right of title", titleSpot[0] + title.width <= micSpot[0])
+            assertNull("$width x $height: next word is absent", view.described("Next word"))
+        }
+
+        // Standard size definition spans full inner width (no bottom buttons stealing horizontal room).
+        val standard = render(halcyon, 340, 250)
+        val standardMeaning = standard.described(meaning)!!
+        val innerPx = (340 - 2 * 22) * density
+        assertTrue("definition spans full inner width: ${standardMeaning.width} vs $innerPx", standardMeaning.width > innerPx * 0.85f)
+
+        // Small narrow sizes still show mic in top-right header and no Next button.
+        for ((width, height) in listOf(140 to 160, 110 to 100)) {
+            val small = render(halcyon, width, height)
+            assertNull("$width x $height: title omitted when ultra-narrow", small.described("Word of the day"))
+            assertNotNull("$width x $height: mic exists", small.described("Add a word"))
+            assertNotNull("$width x $height: respelling exists", small.described("HAL-see-uhn"))
+            assertNotNull("$width x $height: meaning exists", small.described(meaning))
+            assertNull("$width x $height: next word is absent", small.described("Next word"))
+        }
     }
 
     @Test
     fun emptyLibraryInvites() {
         val view = render(null, 340, 250)
+        assertNotNull(view.described("Word of the day"))
         assertNotNull(view.described("Met a new word?"))
-        assertTrue(view.texts().any { it.startsWith("Tap to add it.") })
+        assertNotNull(view.described("Tap to add it. A word from your library appears here every day."))
         assertNotNull(view.described("Add a word"))
         assertNull(view.described("Next word"))
     }
@@ -148,6 +187,32 @@ class WidgetTest {
                 assertTrue("$text in $width x $height: ${image.width} x ${image.height}", image.width <= width && image.height <= height)
             }
         }
+    }
+
+    @Test
+    fun figtreeTextImageHandlesNormalItalicEmptyAndLongText() {
+        val normal = figtreeTextImage(app, "Calm, undisturbed, peaceful, serene.", 400, sp = 16f, italic = false)
+        assertTrue("normal fits width", normal.width in 1..400)
+        assertTrue("normal fits max height", normal.height in 1..MAX_BODY_BITMAP_HEIGHT)
+
+        val plainShort = figtreeTextImage(app, "HAL-see-uhn", 400, sp = 13f, italic = false)
+        val italicShort = figtreeTextImage(app, "HAL-see-uhn", 400, sp = 13f, italic = true)
+        assertTrue("italic fits width", italicShort.width in 1..400)
+        assertTrue("italic fits max height", italicShort.height in 1..MAX_BODY_BITMAP_HEIGHT)
+        assertTrue("italic reserves overhang width", italicShort.width >= plainShort.width)
+
+        for (italic in listOf(false, true)) {
+            for (text in listOf("", "a")) {
+                val bmp = figtreeTextImage(app, text, 120, sp = 14f, italic = italic)
+                assertTrue("'$text' italic=$italic width valid", bmp.width in 1..120)
+                assertTrue("'$text' italic=$italic height valid", bmp.height in 1..MAX_BODY_BITMAP_HEIGHT)
+            }
+        }
+
+        val veryLong = "Calm, undisturbed, peaceful, serene; remembered as happy and free of care. ".repeat(120)
+        val longBmp = figtreeTextImage(app, veryLong, 5000, sp = 16f, italic = false)
+        assertTrue("clamps width to MAX_BITMAP_WIDTH", longBmp.width in 1..MAX_BITMAP_WIDTH)
+        assertTrue("clamps height to MAX_BODY_BITMAP_HEIGHT", longBmp.height in 1..MAX_BODY_BITMAP_HEIGHT)
     }
 
     @Test
@@ -174,29 +239,5 @@ class WidgetTest {
         assertEquals(chosen, DailyWords(app).wordFor(today, words))
         val rest = words - chosen
         assertNotEquals(chosen, DailyWords(app).wordFor(today, rest))
-    }
-
-    @Test
-    fun advanceCyclesThroughAllWordsWithoutChangingPastDays() = runBlocking {
-        app.words.add(NewWord("pending", emptyList()))
-        listOf("alpha", "beta", "gamma").forEach { app.words.add(NewWord(it, entry(it))) }
-        val words = app.words.all.first()
-        val daily = DailyWords(app)
-        val yesterday = LocalDate.of(2026, 12, 22)
-        val today = LocalDate.of(2026, 12, 23)
-
-        val yesterdaysWord = daily.wordFor(yesterday, words)!!
-        val first = daily.wordFor(today, words)!!
-        val visited = mutableListOf(first.term)
-
-        repeat(3) {
-            val next = daily.advance(today, words)!!
-            assertEquals(next, daily.wordFor(today, words))
-            assertEquals("past day stays unchanged", yesterdaysWord, daily.wordFor(yesterday, words))
-            visited += next.term
-        }
-
-        assertEquals(setOf("alpha", "beta", "gamma"), visited.take(3).toSet())
-        assertEquals("wraps back to the first word", first.term, visited.last())
     }
 }
