@@ -1,5 +1,7 @@
 package io.github.rohandroid14.gloss.ui.quiz
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,7 +30,10 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -36,8 +41,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.rohandroid14.gloss.GlossApp
@@ -105,9 +114,10 @@ fun QuizSessionScreen(app: GlossApp, onClose: () -> Unit) {
 @Composable
 private fun Prompt(question: QuizQuestion, answered: Boolean, onSpeak: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 16.dp, bottom = 26.dp)) {
+        val flowsOn = question.kind == QuestionKind.WORD_FOR_MEANING && readsOn(question.prompt)
         val lead = when (question.kind) {
             QuestionKind.MEANING_OF_WORD -> "What does this word mean?"
-            QuestionKind.WORD_FOR_MEANING -> if (readsOn(question.prompt)) "Which word means" else "Which word has this meaning?"
+            QuestionKind.WORD_FOR_MEANING -> if (flowsOn) "Which word means" else "Which word has this meaning?"
             QuestionKind.FILL_THE_BLANK -> "Which word is missing?"
         }
         Text(lead, Modifier.padding(bottom = 10.dp))
@@ -118,8 +128,7 @@ private fun Prompt(question: QuizQuestion, answered: Boolean, onSpeak: () -> Uni
             }
         } else {
             val shown = when {
-                question.kind == QuestionKind.WORD_FOR_MEANING && readsOn(question.prompt) ->
-                    question.prompt.replaceFirstChar(Char::lowercaseChar) + "?"
+                flowsOn -> question.prompt.replaceFirstChar(Char::lowercaseChar) + "?"
                 answered -> question.solved
                 else -> question.prompt
             }
@@ -148,10 +157,16 @@ private val smallWords = setOf("a", "an", "the", "to", "of", "in", "with", "havi
  */
 private fun readsOn(meaning: String) = meaning.substringBefore(' ').lowercase() in smallWords
 
+private val OptionAnimSpec = tween<Float>(220)
+private val NextLabelStyle = GlossType.Body.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+
 @Composable
 private fun Options(question: QuizQuestion, turn: Int, chosen: Int?, pending: Int?, band: Dp, onChoose: (Int) -> Unit) {
     // Green is kept for the right answer.
-    val colors = quizBandColors(turn, question.options.size).map { it.inPalette(Gloss.colors) }
+    val palette = Gloss.colors
+    val colors = remember(turn, question.options.size, palette) {
+        quizBandColors(turn, question.options.size).map { it.inPalette(palette) }
+    }
     val answerView = remember { BringIntoViewRequester() }
     LaunchedEffect(chosen) { if (chosen != null) answerView.bringIntoView() }
     val style = if (question.kind == QuestionKind.MEANING_OF_WORD) GlossType.Body else GlossType.Word
@@ -159,34 +174,83 @@ private fun Options(question: QuizQuestion, turn: Int, chosen: Int?, pending: In
         question.options.forEachIndexed { index, option ->
             val right = chosen != null && index == question.answer
             val wrong = chosen == index && index != question.answer
-            val isPending = chosen == null && pending == index
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .then(if (index == question.answer) Modifier.bringIntoViewRequester(answerView) else Modifier)
-                    .background(if (right) Gloss.colors.green else colors[index])
-                    .then(if (isPending) Modifier.border(3.dp, Gloss.colors.ink) else Modifier)
-                    .clickable(enabled = chosen == null, role = Role.Button) { onChoose(index) }
-                    .heightIn(min = band)
-                    .padding(horizontal = 26.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(option, Modifier.weight(1f), style = style)
-                if (isPending) {
-                    Text(
-                        "Tap again",
-                        Modifier
-                            .padding(start = 12.dp)
-                            .background(Gloss.colors.ink, CircleShape)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        color = Gloss.colors.onInk,
-                        style = GlossType.Label,
-                    )
-                }
-                if (right) Mark(GlossIcons.Check, "Right answer", filled = true)
-                if (wrong) Mark(GlossIcons.Close, "Your answer, wrong", filled = false)
-            }
+            OptionRow(
+                option = option,
+                style = style,
+                band = band,
+                bg = when {
+                    right -> palette.green
+                    wrong -> palette.red
+                    else -> colors[index % colors.size]
+                },
+                right = right,
+                wrong = wrong,
+                dimmed = chosen != null && !right && !wrong,
+                isPending = chosen == null && pending == index,
+                enabled = chosen == null,
+                answerView = if (index == question.answer) answerView else null,
+                onClick = { onChoose(index) },
+            )
         }
+    }
+}
+
+@Composable
+private fun OptionRow(
+    option: String,
+    style: TextStyle,
+    band: Dp,
+    bg: Color,
+    right: Boolean,
+    wrong: Boolean,
+    dimmed: Boolean,
+    isPending: Boolean,
+    enabled: Boolean,
+    answerView: BringIntoViewRequester?,
+    onClick: () -> Unit,
+) {
+    val highlighted = right || wrong
+    val highlightProgress = animateFloatAsState(if (highlighted) 1f else 0f, OptionAnimSpec, label = "highlight")
+    val dimProgress = animateFloatAsState(if (dimmed) 1f else 0f, OptionAnimSpec, label = "dim")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .zIndex(if (highlighted) 2f else 0f)
+            .graphicsLayer {
+                val highlight = highlightProgress.value
+                val dim = dimProgress.value
+                val scale = 1f + 0.025f * highlight
+                scaleX = scale
+                scaleY = scale
+                translationY = (-4.dp * highlight).toPx()
+                shadowElevation = (14.dp * highlight).toPx()
+                alpha = 1f - 0.45f * dim
+                val blurPx = (6.dp * dim).toPx()
+                renderEffect = if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Clamp) else null
+                clip = blurPx > 0.5f
+            }
+            .then(if (answerView != null) Modifier.bringIntoViewRequester(answerView) else Modifier)
+            .background(bg)
+            .then(if (isPending) Modifier.border(3.dp, Gloss.colors.ink) else Modifier)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = band)
+            .padding(horizontal = 26.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(option, Modifier.weight(1f), style = style)
+        if (isPending) {
+            Text(
+                "Confirm",
+                Modifier
+                    .padding(start = 12.dp)
+                    .background(Gloss.colors.ink, CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                color = Gloss.colors.confirmGreen,
+                style = GlossType.Label,
+            )
+        }
+        if (right) Mark(GlossIcons.Check, "Right answer", filled = true)
+        if (wrong) Mark(GlossIcons.Close, "Your answer, wrong", filled = false)
     }
 }
 
@@ -236,7 +300,7 @@ private fun Result(state: QuizState, onNext: () -> Unit) {
         }
         if (state.back.isNotEmpty()) append(" Back ${state.back.replace(' ', '\u00A0')}")
     }
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .background(Gloss.colors.ink)
@@ -244,14 +308,31 @@ private fun Result(state: QuizState, onNext: () -> Unit) {
             .navigationBarsPadding()
             .heightIn(min = BarHeight)
             .padding(horizontal = 26.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(
             text,
-            Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             color = Gloss.colors.onInk,
+            style = GlossType.Small,
+            textAlign = TextAlign.Center,
         )
-        Text("Next", Modifier.padding(start = 16.dp, end = 10.dp), color = Gloss.colors.onInk)
-        Icon(GlossIcons.Forward, null, Modifier.size(20.dp), tint = Gloss.colors.onInk)
+        Row(
+            Modifier.padding(top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Next",
+                color = Gloss.colors.onInk,
+                style = NextLabelStyle,
+            )
+            Icon(
+                GlossIcons.Forward,
+                null,
+                Modifier.padding(start = 8.dp).size(20.dp),
+                tint = Gloss.colors.onInk,
+            )
+        }
     }
 }

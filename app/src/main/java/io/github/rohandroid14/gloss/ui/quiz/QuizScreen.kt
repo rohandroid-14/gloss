@@ -50,18 +50,21 @@ fun QuizScreen(app: GlossApp, go: (String) -> Unit, contentPadding: PaddingValue
             text = "Match words with meanings, and fill the blanks in your own sentences.",
             action = "Start quiz",
             onAction = { go(Routes.QUIZ_SESSION) },
+            belowHeight = if (overview.due > 0) 64.dp else 0.dp,
         ) {
-            val order = when (overview.due) {
-                0 -> "Nothing is due, so this is extra practice. Right answers leave the review dates as they are."
-                1 -> "1 word is due and comes first."
-                else -> "${overview.due} words are due and come first."
+            if (overview.due > 0) {
+                val order = if (overview.due == 1) {
+                    "1 word is due and comes first."
+                } else {
+                    "${overview.due} words are due and come first."
+                }
+                Text(
+                    order,
+                    Modifier.padding(horizontal = 26.dp, vertical = 16.dp),
+                    color = Gloss.colors.muted,
+                    style = GlossType.Small,
+                )
             }
-            Text(
-                order,
-                Modifier.padding(horizontal = 26.dp, vertical = 16.dp),
-                color = Gloss.colors.muted,
-                style = GlossType.Small,
-            )
         }
     }
 }

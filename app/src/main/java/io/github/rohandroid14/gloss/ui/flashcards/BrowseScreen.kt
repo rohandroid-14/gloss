@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -107,7 +108,12 @@ fun BrowseScreen(app: GlossApp, go: (String) -> Unit, onClose: () -> Unit) {
                 Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 10.dp),
                 style = GlossType.Small,
             )
-            VerticalPager(pager, Modifier.weight(1f), key = { words[it].id }) { page ->
+            VerticalPager(
+                state = pager,
+                modifier = Modifier.weight(1f),
+                flingBehavior = PagerDefaults.flingBehavior(state = pager, snapPositionalThreshold = 0.14f),
+                key = { words[it].id },
+            ) { page ->
                 words.getOrNull(page)?.let { word ->
                     val cardFlipped = flippedWordId == word.id
                     FlipCard(

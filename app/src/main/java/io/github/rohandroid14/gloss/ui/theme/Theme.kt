@@ -33,6 +33,8 @@ data class Palette(
     val lilac: Color,
     val pink: Color,
     val green: Color,
+    val red: Color,
+    val confirmGreen: Color,
     val sky: Color,
     val slate: Color,
     val beige: Color,
@@ -61,6 +63,8 @@ val LightPalette = Palette(
     lilac = Color(0xFFDAC9FB),
     pink = Color(0xFFF9E4F7),
     green = Color(0xFFCBEAB6),
+    red = Color(0xFFF4B6B6),
+    confirmGreen = Color(0xFF8CE07A),
     sky = Color(0xFFABCDEC),
     slate = Color(0xFF89919C),
     beige = Color(0xFFF5EEE4),
@@ -77,6 +81,8 @@ val DarkPalette = Palette(
     lilac = Color(0xFF46386B),
     pink = Color(0xFF52364F),
     green = Color(0xFF2E4A28),
+    red = Color(0xFF7D2E34),
+    confirmGreen = Color(0xFF1B6E2D),
     sky = Color(0xFF2F4A63),
     slate = Color(0xFF3E4550),
     beige = Color(0xFF4D453B),
@@ -140,6 +146,8 @@ fun GlossTheme(dark: Boolean = true, content: @Composable () -> Unit) {
     }
 }
 
+private val PastelPalette = LightPalette.copy(surface = Color.White.copy(alpha = 0.85f))
+
 /** Forces crisp dark ink on a true pastel fill even when the app is in dark mode. */
 @Composable
 fun PastelSurface(color: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -160,7 +168,7 @@ fun PastelSurface(color: Color, modifier: Modifier = Modifier, content: @Composa
             typography = GlossTypography,
         ) {
             CompositionLocalProvider(
-                LocalPalette provides LightPalette.copy(surface = Color.White.copy(alpha = 0.85f)),
+                LocalPalette provides PastelPalette,
                 LocalContentColor provides LightPalette.ink,
                 LocalTextStyle provides GlossType.Body,
                 content = content,
