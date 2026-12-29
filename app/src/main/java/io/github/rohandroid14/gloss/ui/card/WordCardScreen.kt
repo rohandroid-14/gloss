@@ -42,6 +42,7 @@ import io.github.rohandroid14.gloss.data.dictionary.UnknownWords
 import io.github.rohandroid14.gloss.domain.addedText
 import io.github.rohandroid14.gloss.domain.ipaToRespelling
 import io.github.rohandroid14.gloss.domain.nextReviewText
+import io.github.rohandroid14.gloss.domain.pickSimpleExample
 import io.github.rohandroid14.gloss.ui.Routes
 import io.github.rohandroid14.gloss.ui.components.BarButton
 import io.github.rohandroid14.gloss.ui.components.FittedWord
@@ -147,8 +148,8 @@ private fun Top(word: Word, onBack: () -> Unit, onEdit: () -> Unit, onSpeak: () 
                 FittedWord(word.term)
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val ipa = word.entry?.ipa?.firstOrNull() ?: word.entries.firstNotNullOfOrNull { it.ipa.firstOrNull() }
-                    val respelling = ipa?.let(::ipaToRespelling)
-                    val meta = listOfNotNull(word.entry?.partOfSpeech, ipa).joinToString("   ")
+                    val respelling = remember(ipa) { ipa?.let(::ipaToRespelling) }
+                    val meta = remember(word.entry?.partOfSpeech, ipa) { listOfNotNull(word.entry?.partOfSpeech, ipa).joinToString("   ") }
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         if (meta.isNotEmpty()) Text(meta)
                         if (respelling != null) {
@@ -180,17 +181,18 @@ private fun Meanings(word: Word) {
     val sense = word.sense ?: return
     Usage(sense, Modifier.padding(top = 18.dp))
     Text(sense.gloss, Modifier.padding(top = if (sense.tags.isEmpty()) 20.dp else 4.dp, bottom = 20.dp), style = GlossType.Large)
-    if (sense.examples.isNotEmpty()) {
-        Section(if (sense.examples.size == 1) "Example" else "Examples") {
-            sense.examples.forEach { Text(it, Modifier.padding(top = 4.dp)) }
-        }
+    val example = remember(sense.examples, word.term) { pickSimpleExample(sense.examples, word.term) }
+    if (example != null) Section("Example") { Text(example, Modifier.padding(top = 4.dp)) }
+    val origin = remember(word.entry, word.entries) {
+        word.entry?.etymology.orEmpty().ifEmpty { word.entries.firstNotNullOfOrNull { e -> e.etymology.ifEmpty { null } }.orEmpty() }
     }
-    val origin = word.entry?.etymology.orEmpty().ifEmpty { word.entries.firstNotNullOfOrNull { e -> e.etymology.ifEmpty { null } }.orEmpty() }
     if (origin.isNotEmpty()) Section("Origin") { Text(origin, Modifier.padding(top = 4.dp)) }
-    val synonyms = word.entry?.synonymsOf(sense).orEmpty().filter { !it.equals(word.term, ignoreCase = true) }
+    val synonyms = remember(word.entry, sense, word.term) {
+        word.entry?.synonymsOf(sense).orEmpty().filter { !it.equals(word.term, ignoreCase = true) }
+    }
     if (synonyms.isNotEmpty()) Section("Similar words") { Text(synonyms.joinToString(", "), Modifier.padding(top = 4.dp)) }
 
-    val others = meaningsOf(word.entries).filter { it.text !== sense }
+    val others = remember(word.entries, sense) { meaningsOf(word.entries).filter { it.text !== sense } }
     if (others.isEmpty()) return
     var showAll by rememberSaveable { mutableStateOf(false) }
     val shown = if (showAll || others.size <= SHORT_LIST + 1) others else others.take(SHORT_LIST)
