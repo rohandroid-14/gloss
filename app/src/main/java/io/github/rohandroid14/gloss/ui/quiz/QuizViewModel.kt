@@ -31,6 +31,8 @@ data class QuizState(
     /** Counts the questions shown, so that a tap meant for one never lands on the next. */
     val turn: Int = 0,
     val progress: String = "",
+    /** The option tapped once awaiting confirmation, or null. */
+    val pending: Int? = null,
     /** The option tapped, or null while the question is open. */
     val chosen: Int? = null,
     /** When the word is back, such as "in 4 days". */
@@ -69,6 +71,16 @@ class QuizViewModel(
         }
     }
 
+    fun tap(turn: Int, option: Int) {
+        val shown = _state.value
+        if (shown.question == null || busy || shown.turn != turn || shown.chosen != null) return
+        if (shown.pending != option) {
+            _state.update { it.copy(pending = option) }
+            return
+        }
+        answer(turn, option)
+    }
+
     fun answer(turn: Int, option: Int) {
         val shown = _state.value
         val question = shown.question ?: return
@@ -81,6 +93,7 @@ class QuizViewModel(
             session = session.answered(correct, random)
             _state.update {
                 it.copy(
+                    pending = null,
                     chosen = option,
                     back = word?.let { stored -> returnLabel(stored.schedule.dueAt, words.now()) }.orEmpty(),
                 )

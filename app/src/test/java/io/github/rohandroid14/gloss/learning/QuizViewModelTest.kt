@@ -139,4 +139,62 @@ class QuizViewModelTest {
         assertNull(state.question)
         assertEquals(0, state.total)
     }
+
+    @Test
+    fun firstTapSelectsAndSecondTapConfirms() = runTest(dispatcher) {
+        val model = model(saved(2))
+        val turn = model.state.value.turn
+        model.tap(turn, 0)
+        advanceUntilIdle()
+        assertEquals(0, model.state.value.pending)
+        assertNull(model.state.value.chosen)
+        assertTrue(dao.reviews.value.isEmpty())
+
+        model.tap(turn, 0)
+        advanceUntilIdle()
+        assertNull(model.state.value.pending)
+        assertEquals(0, model.state.value.chosen)
+        assertEquals(1, dao.reviews.value.size)
+    }
+
+    @Test
+    fun tappingAnotherOptionSwitchesSelectionWithoutAnswering() = runTest(dispatcher) {
+        val model = model(saved(2))
+        val turn = model.state.value.turn
+        model.tap(turn, 0)
+        model.tap(turn, 1)
+        advanceUntilIdle()
+        assertEquals(1, model.state.value.pending)
+        assertNull(model.state.value.chosen)
+        assertTrue(dao.reviews.value.isEmpty())
+
+        model.tap(turn, 1)
+        advanceUntilIdle()
+        assertNull(model.state.value.pending)
+        assertEquals(1, model.state.value.chosen)
+        assertEquals(1, dao.reviews.value.size)
+    }
+
+    @Test
+    fun tapIgnoresStaleTurnOrAlreadyAnswered() = runTest(dispatcher) {
+        val model = model(saved(2))
+        val turn = model.state.value.turn
+        model.tap(turn - 1, 0)
+        advanceUntilIdle()
+        assertNull(model.state.value.pending)
+        assertNull(model.state.value.chosen)
+        assertTrue(dao.reviews.value.isEmpty())
+
+        model.tap(turn, 0)
+        model.tap(turn, 0)
+        advanceUntilIdle()
+        assertEquals(0, model.state.value.chosen)
+        assertEquals(1, dao.reviews.value.size)
+
+        model.tap(turn, 1)
+        advanceUntilIdle()
+        assertNull(model.state.value.pending)
+        assertEquals(0, model.state.value.chosen)
+        assertEquals(1, dao.reviews.value.size)
+    }
 }

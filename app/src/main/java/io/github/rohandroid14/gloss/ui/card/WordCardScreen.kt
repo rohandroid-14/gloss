@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,14 +30,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.activity.compose.LocalActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rohandroid14.gloss.GlossApp
-import io.github.rohandroid14.gloss.data.db.SourceType
 import io.github.rohandroid14.gloss.data.db.Word
 import io.github.rohandroid14.gloss.data.dictionary.UnknownWords
 import io.github.rohandroid14.gloss.domain.addedText
+import io.github.rohandroid14.gloss.domain.ipaToRespelling
 import io.github.rohandroid14.gloss.domain.nextReviewText
 import io.github.rohandroid14.gloss.ui.Routes
 import io.github.rohandroid14.gloss.ui.components.BarButton
@@ -51,6 +55,8 @@ import io.github.rohandroid14.gloss.ui.edit.Usage
 import io.github.rohandroid14.gloss.ui.edit.meaningsOf
 import io.github.rohandroid14.gloss.ui.theme.Gloss
 import io.github.rohandroid14.gloss.ui.theme.GlossType
+import io.github.rohandroid14.gloss.ui.theme.PastelColors
+import io.github.rohandroid14.gloss.ui.theme.PastelSurface
 import kotlinx.coroutines.flow.map
 
 /** Tells "still loading" from "no longer there". */
@@ -85,8 +91,23 @@ fun WordCardScreen(app: GlossApp, id: Long, go: (String) -> Unit, onBack: () -> 
 
 @Composable
 private fun Card(word: Word, now: Long, onBack: () -> Unit, onEdit: () -> Unit, onSpeak: () -> Unit, onDelete: () -> Unit) {
+    // Lilac and Pink stay light pastels even in dark mode, so keep system bar icons dark while this card is shown.
+    val activity = LocalActivity.current
+    val view = LocalView.current
+    DisposableEffect(activity, view) {
+        val window = activity?.window ?: return@DisposableEffect onDispose {}
+        val controller = WindowCompat.getInsetsController(window, view)
+        val prevStatus = controller.isAppearanceLightStatusBars
+        val prevNav = controller.isAppearanceLightNavigationBars
+        controller.isAppearanceLightStatusBars = true
+        controller.isAppearanceLightNavigationBars = true
+        onDispose {
+            controller.isAppearanceLightStatusBars = prevStatus
+            controller.isAppearanceLightNavigationBars = prevNav
+        }
+    }
     // Pink behind everything, so the last block reaches the bottom of the screen as in the design.
-    Column(Modifier.fillMaxSize().background(Gloss.colors.pink).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(PastelColors.Pink).verticalScroll(rememberScrollState())) {
         Top(word, onBack, onEdit, onSpeak)
         Column(Modifier.fillMaxWidth().background(Gloss.colors.background).sideInsets().padding(horizontal = 26.dp)) {
             if (word.definitionPending || word.entries.isEmpty()) Pending(word) else Meanings(word)
@@ -94,17 +115,19 @@ private fun Card(word: Word, now: Long, onBack: () -> Unit, onEdit: () -> Unit, 
                 Section("Your own sentences") { word.examples.forEach { Text(it, Modifier.padding(top = 4.dp)) } }
             }
         }
-        Column(Modifier.fillMaxWidth().sideInsets().padding(horizontal = 26.dp, vertical = 22.dp)) {
-            WhereMet(word, onEdit)
-            Spacer(Modifier.height(30.dp))
-            Rule(Modifier.padding(bottom = 14.dp))
-            Text("${word.state.label}. ${nextReviewText(word, now)}", style = GlossType.Small)
-            Text(addedText(word, now), Modifier.padding(top = 4.dp), style = GlossType.Small)
-            LinkButton("Delete ${word.term}", onDelete, Modifier.align(Alignment.End))
+        PastelSurface(PastelColors.Pink, Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().sideInsets().padding(horizontal = 26.dp, vertical = 22.dp)) {
+                WhereMet(word, onEdit)
+                Spacer(Modifier.height(30.dp))
+                Rule(Modifier.padding(bottom = 14.dp))
+                Text("${word.state.label}. ${nextReviewText(word, now)}", style = GlossType.Small)
+                Text(addedText(word, now), Modifier.padding(top = 4.dp), style = GlossType.Small)
+                LinkButton("Delete ${word.term}", onDelete, Modifier.align(Alignment.End))
+            }
         }
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
-    StatusBarCover(Gloss.colors.lilac)
+    StatusBarCover(PastelColors.Lilac)
 }
 
 /** Keeps text clear of a camera cutout when the phone is turned; the colours still run to the edge. */
@@ -112,23 +135,31 @@ private fun Card(word: Word, now: Long, onBack: () -> Unit, onEdit: () -> Unit, 
 private fun Modifier.sideInsets() = windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
 
 @Composable
-private fun Top(word: Word, onBack: () -> Unit, onEdit: () -> Unit, onSpeak: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Gloss.colors.lilac).statusBarsPadding().sideInsets()) {
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 26.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            BarButton(GlossIcons.Back, "Back", onBack)
-            Spacer(Modifier.weight(1f))
-            LinkButton("Edit", onEdit, alignment = Alignment.CenterEnd)
-        }
-        Column(Modifier.padding(start = 26.dp, end = 26.dp, top = 56.dp, bottom = 22.dp)) {
-            FittedWord(word.term)
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val ipa = word.entry?.ipa?.firstOrNull() ?: word.entries.firstNotNullOfOrNull { it.ipa.firstOrNull() }
-                Text(listOfNotNull(word.entry?.partOfSpeech, ipa).joinToString("   "), Modifier.weight(1f))
-                RoundButton(GlossIcons.Sound, "Hear ${word.term}", onSpeak, filled = true)
+private fun Top(word: Word, onBack: () -> Unit, onEdit: () -> Unit, onSpeak: () -> Unit) =
+    PastelSurface(PastelColors.Lilac, Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().statusBarsPadding().sideInsets()) {
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 26.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                BarButton(GlossIcons.Back, "Back", onBack)
+                Spacer(Modifier.weight(1f))
+                LinkButton("Edit", onEdit, alignment = Alignment.CenterEnd)
+            }
+            Column(Modifier.padding(start = 26.dp, end = 26.dp, top = 56.dp, bottom = 22.dp)) {
+                FittedWord(word.term)
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val ipa = word.entry?.ipa?.firstOrNull() ?: word.entries.firstNotNullOfOrNull { it.ipa.firstOrNull() }
+                    val respelling = ipa?.let(::ipaToRespelling)
+                    val meta = listOfNotNull(word.entry?.partOfSpeech, ipa).joinToString("   ")
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        if (meta.isNotEmpty()) Text(meta)
+                        if (respelling != null) {
+                            Text(respelling, Modifier.padding(top = 2.dp), style = GlossType.Label)
+                        }
+                    }
+                    RoundButton(GlossIcons.Sound, "Hear ${word.term}", onSpeak, filled = true)
+                }
             }
         }
     }
-}
 
 @Composable
 private fun Pending(word: Word) {
@@ -185,11 +216,11 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun WhereMet(word: Word, onEdit: () -> Unit) {
-    val source = word.sourceTitle.ifEmpty { word.sourceType.label.takeIf { word.sourceType != SourceType.BOOK }.orEmpty() }
+    val source = word.sourceTitle.ifEmpty { word.sourceType.label }
     Row {
         Heading("Where I met it", Modifier.alignByBaseline())
         Text(source, Modifier.weight(1f).padding(start = 16.dp).alignByBaseline(), style = GlossType.Small, textAlign = TextAlign.End)
     }
     if (word.note.isNotEmpty()) Text(word.note, Modifier.padding(top = 10.dp), style = GlossType.Word)
-    else if (source.isEmpty()) LinkButton("Add a source or a note", onEdit)
+    else if (word.sourceTitle.isEmpty()) LinkButton("Add a title or a note", onEdit)
 }

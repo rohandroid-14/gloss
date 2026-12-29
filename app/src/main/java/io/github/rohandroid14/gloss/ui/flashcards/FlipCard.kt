@@ -2,6 +2,7 @@ package io.github.rohandroid14.gloss.ui.flashcards
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,17 +37,27 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.rohandroid14.gloss.data.db.Word
 import io.github.rohandroid14.gloss.domain.LearningState
+import io.github.rohandroid14.gloss.domain.ipaToRespelling
 import io.github.rohandroid14.gloss.ui.components.BarButton
 import io.github.rohandroid14.gloss.ui.components.FittedWord
 import io.github.rohandroid14.gloss.ui.components.GlossIcons
 import io.github.rohandroid14.gloss.ui.components.Rule
 import io.github.rohandroid14.gloss.ui.theme.Gloss
 import io.github.rohandroid14.gloss.ui.theme.GlossType
+import io.github.rohandroid14.gloss.ui.theme.PastelSurface
 import kotlin.math.roundToInt
 
 /** The word on one side, its meaning on the other. Compose skips the turn when animations are off. */
 @Composable
-fun FlipCard(word: Word, flipped: Boolean, onFlip: () -> Unit, onSpeak: () -> Unit, modifier: Modifier = Modifier) {
+fun FlipCard(
+    word: Word,
+    flipped: Boolean,
+    onFlip: () -> Unit,
+    onSpeak: () -> Unit,
+    modifier: Modifier = Modifier,
+    cardColor: Color? = null,
+    usePastelSurface: Boolean = false,
+) {
     val angle by animateFloatAsState(if (flipped) 180f else 0f, tween(380), label = "flip")
     val answer = angle > 90f
     val scroll = rememberScrollState()
@@ -57,14 +68,41 @@ fun FlipCard(word: Word, flipped: Boolean, onFlip: () -> Unit, onSpeak: () -> Un
         withFrameNanos { } // the answer has to be laid out before there is anything to scroll
         scroll.scrollTo(wordTop)
     }
+    val turnModifier = modifier.graphicsLayer {
+        rotationY = if (angle > 90f) angle - 180f else angle
+        cameraDistance = 24f * density
+    }
+    if (usePastelSurface && cardColor != null) {
+        PastelSurface(cardColor, turnModifier) {
+            FlipCardContent(word, flipped, answer, scroll, onFlip, onSpeak) { wordTop = it }
+        }
+    } else {
+        FlipCardContent(
+            word = word,
+            flipped = flipped,
+            answer = answer,
+            scroll = scroll,
+            onFlip = onFlip,
+            onSpeak = onSpeak,
+            modifier = turnModifier.background(cardColor ?: stateColor(word.state)),
+        ) { wordTop = it }
+    }
+}
+
+@Composable
+private fun FlipCardContent(
+    word: Word,
+    flipped: Boolean,
+    answer: Boolean,
+    scroll: ScrollState,
+    onFlip: () -> Unit,
+    onSpeak: () -> Unit,
+    modifier: Modifier = Modifier,
+    onWordTop: (Int) -> Unit,
+) {
     Column(
         modifier
-            .graphicsLayer {
-                rotationY = if (angle > 90f) angle - 180f else angle
-                cameraDistance = 24f * density
-            }
             .fillMaxSize()
-            .background(stateColor(word.state))
             .then(if (flipped) Modifier else Modifier.clickable(onClickLabel = "Show meaning", onClick = onFlip))
             .verticalScroll(scroll)
             .padding(26.dp),
@@ -79,7 +117,7 @@ fun FlipCard(word: Word, flipped: Boolean, onFlip: () -> Unit, onSpeak: () -> Un
             Spacer(Modifier.weight(1f))
             BarButton(GlossIcons.Sound, "Say the word", onSpeak, Modifier.offset(x = 11.dp))
         }
-        Column(Modifier.padding(top = 26.dp).onPlaced { wordTop = it.positionInParent().y.roundToInt() }) {
+        Column(Modifier.padding(top = 26.dp).onPlaced { onWordTop(it.positionInParent().y.roundToInt()) }) {
             FittedWord(word.term)
             if (answer) Answer(word)
         }
@@ -90,19 +128,21 @@ fun FlipCard(word: Word, flipped: Boolean, onFlip: () -> Unit, onSpeak: () -> Un
 private fun Answer(word: Word) {
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         val entry = word.entry
-        val sound = listOfNotNull(entry?.partOfSpeech, entry?.ipa?.firstOrNull()).filter { it.isNotEmpty() }
+        val ipa = entry?.ipa?.firstOrNull() ?: word.entries.firstNotNullOfOrNull { it.ipa.firstOrNull() }
+        val respelling = ipa?.let(::ipaToRespelling)
+        val sound = listOfNotNull(entry?.partOfSpeech, ipa).filter { it.isNotEmpty() }
         if (sound.isNotEmpty()) Text(sound.joinToString("   "), Modifier.padding(top = 4.dp))
+        if (respelling != null) Text(respelling, Modifier.padding(top = 2.dp), style = GlossType.Label)
         Text(
             word.meaning.ifEmpty { "Waiting for a definition" },
             Modifier.padding(top = 16.dp),
             style = GlossType.Large,
         )
         word.examples.forEach { Text("“$it”", Modifier.padding(top = 10.dp)) }
-        if (word.sourceTitle.isNotEmpty() || word.note.isNotEmpty()) {
-            Rule(Modifier.padding(vertical = 18.dp))
-            Text(word.sourceTitle.ifEmpty { "Where I met it" }, style = GlossType.Label)
-            if (word.note.isNotEmpty()) Text(word.note, Modifier.padding(top = 4.dp))
-        }
+        val source = word.sourceTitle.ifEmpty { word.sourceType.label }
+        Rule(Modifier.padding(vertical = 18.dp))
+        Text(source, style = GlossType.Label)
+        if (word.note.isNotEmpty()) Text(word.note, Modifier.padding(top = 4.dp))
     }
 }
 

@@ -8,9 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rohandroid14.gloss.data.dictionary.PendingDefinitions
 import io.github.rohandroid14.gloss.ui.GlossNavigation
 import io.github.rohandroid14.gloss.ui.Routes
@@ -21,17 +23,26 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
-        enableEdgeToEdge(bars, bars)
+        val app = application as GlossApp
+        val initialBars = systemBars(app.theme.darkMode.value)
+        enableEdgeToEdge(initialBars, initialBars)
         // After a rotation the back stack is restored, so the original request must not run again.
         // Neither must it when the app is reopened from the list of recent apps, which sends the old request once more.
         val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !fromRecents) requested = intent.requestedRoute
-        PendingDefinitions.appOpened(application as GlossApp)
+        PendingDefinitions.appOpened(app)
         setContent {
-            GlossTheme { GlossNavigation(application as GlossApp, requested, onRequestHandled = { requested = null }) }
+            val dark by app.theme.darkMode.collectAsStateWithLifecycle()
+            LaunchedEffect(dark) {
+                val bars = systemBars(dark)
+                enableEdgeToEdge(bars, bars)
+            }
+            GlossTheme(dark = dark) { GlossNavigation(app, requested, onRequestHandled = { requested = null }) }
         }
     }
+
+    private fun systemBars(dark: Boolean): SystemBarStyle =
+        if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

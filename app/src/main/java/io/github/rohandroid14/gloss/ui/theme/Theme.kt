@@ -1,6 +1,7 @@
 package io.github.rohandroid14.gloss.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -11,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -21,7 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import io.github.rohandroid14.gloss.R
 
-/** Text is always [ink] on [background], [surface], [lilac], [pink] or [green], and [onInk] on [ink]. */
+/** Text is always [ink] on [background], [surface] or any band colour, and [onInk] on [ink]. */
 data class Palette(
     val background: Color,
     val surface: Color,
@@ -31,7 +33,24 @@ data class Palette(
     val lilac: Color,
     val pink: Color,
     val green: Color,
+    val sky: Color,
+    val slate: Color,
+    val beige: Color,
+    val apricot: Color,
+    val peach: Color,
 )
+
+/** True pastel block fills that keep dark `#1A1718` ink contrast in both light and dark modes. */
+object PastelColors {
+    val Lilac = Color(0xFFDAC9FB)
+    val Pink = Color(0xFFF9E4F7)
+    val Green = Color(0xFFCBEAB6)
+    val Sky = Color(0xFFABCDEC)
+    val Slate = Color(0xFF89919C)
+    val Beige = Color(0xFFF5EEE4)
+    val Apricot = Color(0xFFE8B580)
+    val Peach = Color(0xFFF3B5A0)
+}
 
 val LightPalette = Palette(
     background = Color(0xFFFFFCF7),
@@ -42,6 +61,11 @@ val LightPalette = Palette(
     lilac = Color(0xFFDAC9FB),
     pink = Color(0xFFF9E4F7),
     green = Color(0xFFCBEAB6),
+    sky = Color(0xFFABCDEC),
+    slate = Color(0xFF89919C),
+    beige = Color(0xFFF5EEE4),
+    apricot = Color(0xFFE8B580),
+    peach = Color(0xFFF3B5A0),
 )
 
 val DarkPalette = Palette(
@@ -53,6 +77,11 @@ val DarkPalette = Palette(
     lilac = Color(0xFF46386B),
     pink = Color(0xFF52364F),
     green = Color(0xFF2E4A28),
+    sky = Color(0xFF2F4A63),
+    slate = Color(0xFF3E4550),
+    beige = Color(0xFF4D453B),
+    apricot = Color(0xFF664A2D),
+    peach = Color(0xFF6B4339),
 )
 
 private val LocalPalette = staticCompositionLocalOf { LightPalette }
@@ -80,8 +109,11 @@ object GlossType {
     val Word = TextStyle(fontFamily = Caslon, fontSize = 30.sp, lineHeight = 34.sp)
 }
 
+// For the few ready-made parts: buttons in dialogs, and menus.
+private val GlossTypography = Typography(bodyLarge = GlossType.Body, bodyMedium = GlossType.Body, labelLarge = GlossType.Body)
+
 @Composable
-fun GlossTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun GlossTheme(dark: Boolean = true, content: @Composable () -> Unit) {
     val palette = if (dark) DarkPalette else LightPalette
     val base = if (dark) darkColorScheme() else lightColorScheme()
     MaterialTheme(
@@ -97,8 +129,7 @@ fun GlossTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
             surfaceContainerHigh = palette.surface,
             outline = palette.ink,
         ),
-        // For the few ready-made parts: buttons in dialogs, and menus.
-        typography = Typography(bodyLarge = GlossType.Body, bodyMedium = GlossType.Body, labelLarge = GlossType.Body),
+        typography = GlossTypography,
     ) {
         CompositionLocalProvider(
             LocalPalette provides palette,
@@ -106,5 +137,34 @@ fun GlossTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
             LocalTextStyle provides GlossType.Body,
             content = content,
         )
+    }
+}
+
+/** Forces crisp dark ink on a true pastel fill even when the app is in dark mode. */
+@Composable
+fun PastelSurface(color: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(modifier.background(color)) {
+        MaterialTheme(
+            colorScheme = lightColorScheme(
+                primary = LightPalette.ink,
+                onPrimary = LightPalette.onInk,
+                background = color,
+                onBackground = LightPalette.ink,
+                surface = color,
+                onSurface = LightPalette.ink,
+                onSurfaceVariant = LightPalette.muted,
+                surfaceContainer = LightPalette.surface,
+                surfaceContainerHigh = LightPalette.surface,
+                outline = LightPalette.ink,
+            ),
+            typography = GlossTypography,
+        ) {
+            CompositionLocalProvider(
+                LocalPalette provides LightPalette.copy(surface = Color.White.copy(alpha = 0.85f)),
+                LocalContentColor provides LightPalette.ink,
+                LocalTextStyle provides GlossType.Body,
+                content = content,
+            )
+        }
     }
 }

@@ -1,6 +1,7 @@
 package io.github.rohandroid14.gloss.ui.quiz
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +54,8 @@ import io.github.rohandroid14.gloss.ui.flashcards.SessionScreen
 import io.github.rohandroid14.gloss.ui.flashcards.SessionSummary
 import io.github.rohandroid14.gloss.ui.theme.Gloss
 import io.github.rohandroid14.gloss.ui.theme.GlossType
+import io.github.rohandroid14.gloss.ui.theme.inPalette
+import io.github.rohandroid14.gloss.ui.theme.quizBandColors
 
 @Composable
 fun QuizSessionScreen(app: GlossApp, onClose: () -> Unit) {
@@ -73,11 +76,11 @@ fun QuizSessionScreen(app: GlossApp, onClose: () -> Unit) {
                             verticalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Prompt(question, answered = state.chosen != null) { app.speaker.speak(question.prompt) }
-                            Options(question, state.chosen, band) { model.answer(state.turn, it) }
+                            Options(question, state.turn, state.chosen, state.pending, band) { model.tap(state.turn, it) }
                         }
                     }
                 }
-                if (state.chosen == null) Hint() else Result(state, model::next)
+                if (state.chosen == null) Hint(pending = state.pending != null) else Result(state, model::next)
             }
             state.total == 0 -> SessionSummary(
                 color = Gloss.colors.pink,
@@ -146,9 +149,9 @@ private val smallWords = setOf("a", "an", "the", "to", "of", "in", "with", "havi
 private fun readsOn(meaning: String) = meaning.substringBefore(' ').lowercase() in smallWords
 
 @Composable
-private fun Options(question: QuizQuestion, chosen: Int?, band: Dp, onChoose: (Int) -> Unit) {
+private fun Options(question: QuizQuestion, turn: Int, chosen: Int?, pending: Int?, band: Dp, onChoose: (Int) -> Unit) {
     // Green is kept for the right answer.
-    val colors = listOf(Gloss.colors.pink, Gloss.colors.background, Gloss.colors.lilac, Gloss.colors.background)
+    val colors = quizBandColors(turn, question.options.size).map { it.inPalette(Gloss.colors) }
     val answerView = remember { BringIntoViewRequester() }
     LaunchedEffect(chosen) { if (chosen != null) answerView.bringIntoView() }
     val style = if (question.kind == QuestionKind.MEANING_OF_WORD) GlossType.Body else GlossType.Word
@@ -156,17 +159,30 @@ private fun Options(question: QuizQuestion, chosen: Int?, band: Dp, onChoose: (I
         question.options.forEachIndexed { index, option ->
             val right = chosen != null && index == question.answer
             val wrong = chosen == index && index != question.answer
+            val isPending = chosen == null && pending == index
             Row(
                 Modifier
                     .fillMaxWidth()
                     .then(if (index == question.answer) Modifier.bringIntoViewRequester(answerView) else Modifier)
-                    .background(if (right) Gloss.colors.green else colors[index % colors.size])
+                    .background(if (right) Gloss.colors.green else colors[index])
+                    .then(if (isPending) Modifier.border(3.dp, Gloss.colors.ink) else Modifier)
                     .clickable(enabled = chosen == null, role = Role.Button) { onChoose(index) }
                     .heightIn(min = band)
                     .padding(horizontal = 26.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(option, Modifier.weight(1f), style = style)
+                if (isPending) {
+                    Text(
+                        "Tap again",
+                        Modifier
+                            .padding(start = 12.dp)
+                            .background(Gloss.colors.ink, CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        color = Gloss.colors.onInk,
+                        style = GlossType.Label,
+                    )
+                }
                 if (right) Mark(GlossIcons.Check, "Right answer", filled = true)
                 if (wrong) Mark(GlossIcons.Close, "Your answer, wrong", filled = false)
             }
@@ -189,7 +205,7 @@ private fun Mark(icon: ImageVector, label: String, filled: Boolean) {
 
 /** Keeps the place of the result, so nothing moves when it appears. */
 @Composable
-private fun Hint() {
+private fun Hint(pending: Boolean) {
     Column {
         Rule()
         Box(
@@ -197,7 +213,15 @@ private fun Hint() {
                 .padding(horizontal = 26.dp, vertical = 12.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Text("Choose an answer", color = Gloss.colors.muted)
+            if (pending) {
+                Text(
+                    "Tap again to confirm",
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = Gloss.colors.ink,
+                )
+            } else {
+                Text("Choose an answer", color = Gloss.colors.muted)
+            }
         }
     }
 }

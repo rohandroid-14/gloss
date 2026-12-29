@@ -10,7 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -246,17 +246,18 @@ class LearningFlowTest {
         val before = words()
         open(Routes.BROWSE).use { scenario ->
             waitFor("1 of 2")
-            compose.onNodeWithText("perfidy").performTouchInput { swipeLeft() }
+            compose.onNodeWithText("All - Shuffle").assertExists()
+            compose.onNodeWithText("perfidy").performTouchInput { swipeUp() }
             waitFor("susurrus")
             compose.onNodeWithText("Show meaning").performClick()
             waitFor("a whispering or rustling sound")
             scenario.recreate()
             waitFor("a whispering or rustling sound")
-            compose.onNodeWithText("Memorized").performClick()
+            compose.onNodeWithText("Memorized").performScrollTo().performClick()
             waitFor("1 of 1")
             compose.onNodeWithText("Learning").performScrollTo().performClick()
             waitFor("No learning words")
-            compose.onNodeWithText("All").performScrollTo().performClick()
+            compose.onNodeWithText("All - Recent").performScrollTo().performClick()
             waitFor("1 of 2")
             compose.onNodeWithText("Open card").performClick()
             waitFor("Where I met it")

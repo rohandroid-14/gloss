@@ -15,7 +15,7 @@ A *gloss* is a short note in a book's margin that explains a difficult word.
 
 ## What it does
 
-- **Add a word** by saying, spelling or typing it. Gloss finds the meaning in its offline dictionary of about 367,000 words.
+- **Add a word** by saying, spelling or typing it. Gloss finds the meaning in its offline dictionary of about 367,000 words, with online fallback to Wiktionary and English Wikipedia for obscure terms.
 - **Keep the context:** the meaning you met, the book or article, a note, and your own sentences.
 - **Remember it** with flashcards and quizzes that bring words back just before you forget them.
 - **See how much you read** in the tracker, which counts the words you add.
@@ -28,12 +28,12 @@ Gloss has no accounts, no ads and no AI features. Your words stay on your phone.
 
 Gloss needs Android 12 or later and about 200 MB of free space, because it unpacks the dictionary the first time you open it.
 
-**On the phone:** open the [latest release](https://github.com/rohandroid-14/gloss/releases/latest) in the phone's browser and download the `.apk` file. Open it, and allow your browser to install apps when Android asks.
+**On the phone:** open the [latest release](https://github.com/rohandroid-14/gloss/releases/latest) in the phone's browser and download the `.apk` file. It is a single self-contained file that already includes the full offline dictionary (unpacked privately inside the app, never exposed in the UI). Open it, and allow your browser to install apps when Android asks.
 
 **From a computer:** turn on *Developer options* and *USB debugging* on the phone, connect it by USB, download the `.apk` file, and run:
 
 ```
-adb install -r gloss-1.0.0.apk
+adb install -r gloss-1.1.0.apk
 ```
 
 `adb` comes with Android Studio, in `Android/Sdk/platform-tools`.
@@ -65,7 +65,7 @@ python tools/build_dictionary.py --full --work <temporary folder> --out app/dict
 
 Or download `dictionary.db` from the [latest release](https://github.com/rohandroid-14/gloss/releases/latest) and put it in `app/dictionary/full/`. The script downloads about 530 MB. Git ignores the result, and Gradle uses it whenever it is there. `python -m unittest discover tools` tests the script.
 
-Definitions come from [Wiktionary](https://en.wiktionary.org), extracted by [kaikki.org](https://kaikki.org), and are available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Gloss shortens entries and leaves some out.
+Definitions come from [Wiktionary](https://en.wiktionary.org), extracted by [kaikki.org](https://kaikki.org), and are available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Gloss shortens entries and leaves some out. If a word is not in the offline dictionary, Gloss checks freedictionaryapi.com and, if still not found, [English Wikipedia](https://en.wikipedia.org) for obscure entries.
 
 ## Fonts
 

@@ -47,6 +47,7 @@ internal fun AboutBlock(dictionary: Dictionary, onLicence: (Licence) -> Unit) = 
     val context = LocalContext.current
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
     Text("Version $version")
+    Text("Created by Rohan Sonkusare", Modifier.padding(top = 4.dp))
 
     Heading("Privacy")
     Text(
@@ -55,7 +56,7 @@ internal fun AboutBlock(dictionary: Dictionary, onLicence: (Licence) -> Unit) = 
     )
     Text(
         "When the offline dictionary doesn’t have a word, Gloss sends that word, and nothing else, to " +
-            "freedictionaryapi.com to look it up.",
+            "freedictionaryapi.com and, if still not found, English Wikipedia.",
         Modifier.padding(top = 8.dp),
     )
     Text(
@@ -65,28 +66,20 @@ internal fun AboutBlock(dictionary: Dictionary, onLicence: (Licence) -> Unit) = 
 
     Heading("Definitions")
     Text(
-        "From Wiktionary, by way of kaikki.org, under the Creative Commons licence CC BY-SA 4.0. " +
+        "From Wiktionary, by way of kaikki.org, and Wikipedia for obscure entries, under Creative Commons CC BY-SA 4.0. " +
             "Gloss shortens entries and leaves some out." +
             collected?.let { " Collected on $it." }.orEmpty(),
     )
     Link("Wiktionary", "https://en.wiktionary.org")
     Link("kaikki.org", "https://kaikki.org")
+    Link("Wikipedia", "https://en.wikipedia.org")
     Link("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/")
 
-    Heading("Fonts")
-    Text("Libre Caslon Display and Figtree, under the SIL Open Font License.")
-    TextLink("Libre Caslon Display licence") { onLicence(Licence.CASLON) }
-    TextLink("Figtree licence") { onLicence(Licence.FIGTREE) }
-
-    Heading("Software")
-    Text(
-        "Built with Kotlin, kotlinx.coroutines and kotlinx.serialization by JetBrains, and AndroidX libraries by " +
-            "The Android Open Source Project (Compose, Room, Glance, WorkManager, Navigation, Lifecycle), " +
-            "under the Apache License 2.0.",
-    )
+    Heading("Licences")
+    TextLink("Libre Caslon Display") { onLicence(Licence.CASLON) }
+    TextLink("Figtree") { onLicence(Licence.FIGTREE) }
     TextLink("Apache License 2.0") { onLicence(Licence.APACHE) }
-    Text("AndroidX contains Protocol Buffers by Google, under the BSD 3-Clause License.")
-    TextLink("Protocol Buffers licence") { onLicence(Licence.PROTOBUF) }
+    TextLink("Protocol Buffers") { onLicence(Licence.PROTOBUF) }
 }
 
 /** For example "1 October 2026"; null when it is not known. */

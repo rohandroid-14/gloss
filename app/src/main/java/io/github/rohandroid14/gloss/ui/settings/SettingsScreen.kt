@@ -12,8 +12,10 @@ import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -52,10 +55,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.rohandroid14.gloss.GlossApp
 import io.github.rohandroid14.gloss.domain.localDate
 import io.github.rohandroid14.gloss.ui.components.BarButton
+import io.github.rohandroid14.gloss.ui.components.Choice
 import io.github.rohandroid14.gloss.ui.components.GlossIcons
 import io.github.rohandroid14.gloss.ui.components.PrimaryButton
 import io.github.rohandroid14.gloss.ui.theme.Gloss
 import io.github.rohandroid14.gloss.ui.theme.GlossType
+import io.github.rohandroid14.gloss.ui.theme.PastelColors
+import io.github.rohandroid14.gloss.ui.theme.PastelSurface
+import io.github.rohandroid14.gloss.ui.theme.ThemePreference
 import io.github.rohandroid14.gloss.widget.DailyWordWidgetReceiver
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -71,6 +78,7 @@ fun SettingsScreen(app: GlossApp, onBack: () -> Unit) {
         return
     }
     Page("Settings", onBack) {
+        AppearanceBlock(app.theme)
         BackupBlock(app, model)
         WidgetBlock()
         AboutBlock(app.dictionary) { licence = it }
@@ -101,11 +109,26 @@ internal fun Page(title: String, onBack: () -> Unit, content: @Composable Column
 }
 
 @Composable
-internal fun Block(title: String, color: Color, content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxWidth().background(color).padding(horizontal = 26.dp, vertical = 22.dp),
+internal fun Block(title: String, color: Color? = null, content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier
+        .fillMaxWidth()
+        .then(if (color != null) Modifier.background(color) else Modifier)
+        .padding(horizontal = 26.dp, vertical = 22.dp),
 ) {
     Text(title, Modifier.padding(bottom = 6.dp).semantics { heading() }, style = GlossType.Word)
     content()
+}
+
+@Composable
+private fun AppearanceBlock(theme: ThemePreference) = PastelSurface(PastelColors.Sky, Modifier.fillMaxWidth()) {
+    val dark by theme.darkMode.collectAsStateWithLifecycle()
+    Block("Appearance") {
+        Text("Choose dark or light mode.")
+        Row(Modifier.padding(top = 14.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Choice("Dark", selected = dark, onClick = { theme.setDarkMode(true) })
+            Choice("Light", selected = !dark, onClick = { theme.setDarkMode(false) })
+        }
+    }
 }
 
 @Composable
@@ -118,55 +141,57 @@ private fun SecondaryButton(text: String, onClick: () -> Unit, enabled: Boolean 
 ) { Text(text, style = GlossType.Body.copy(fontSize = 18.sp), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 
 @Composable
-private fun BackupBlock(app: GlossApp, model: BackupViewModel) = Block("Backup", Gloss.colors.pink) {
-    val state by model.state.collectAsStateWithLifecycle()
-    val lastExport by model.lastExport.collectAsStateWithLifecycle()
-    var pickerMissing by remember { mutableStateOf(false) }
-    val create = rememberLauncherForActivityResult(CreateDocument("application/json")) { it?.let(model::export) }
-    val open = rememberLauncherForActivityResult(OpenDocument()) { it?.let(model::open) }
-    fun <T> ManagedActivityResultLauncher<T, Uri?>.start(input: T) {
-        pickerMissing = try {
-            launch(input)
-            false
-        } catch (_: ActivityNotFoundException) {
-            true
+private fun BackupBlock(app: GlossApp, model: BackupViewModel) = PastelSurface(PastelColors.Pink, Modifier.fillMaxWidth()) {
+    Block("Backup") {
+        val state by model.state.collectAsStateWithLifecycle()
+        val lastExport by model.lastExport.collectAsStateWithLifecycle()
+        var pickerMissing by remember { mutableStateOf(false) }
+        val create = rememberLauncherForActivityResult(CreateDocument("application/json")) { it?.let(model::export) }
+        val open = rememberLauncherForActivityResult(OpenDocument()) { it?.let(model::open) }
+        fun <T> ManagedActivityResultLauncher<T, Uri?>.start(input: T) {
+            pickerMissing = try {
+                launch(input)
+                false
+            } catch (_: ActivityNotFoundException) {
+                true
+            }
         }
-    }
 
-    Text("One file with all your words, notes and progress. Keep it somewhere other than this phone.")
-    lastExport?.let { Text(exportHint(it), Modifier.padding(top = 8.dp), style = GlossType.Small) }
+        Text("One file with all your words, notes and progress. Keep it somewhere other than this phone.")
+        lastExport?.let { Text(exportHint(it), Modifier.padding(top = 8.dp), style = GlossType.Small) }
 
-    val message = when (val current = state) {
-        BackupState.Idle -> null
-        is BackupState.Working -> current.text
-        is BackupState.Ready -> "Backup from ${date(current.file.exportedAt)}. ${previewText(current.summary)}"
-        is BackupState.Done -> current.text
-        is BackupState.Failed -> current.text
-    }
-    Text(
-        if (pickerMissing) "This phone has no app for choosing files. Install a file manager, then try again." else message.orEmpty(),
-        Modifier.padding(top = if (message == null && !pickerMissing) 0.dp else 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        style = GlossType.Label,
-    )
-    Spacer(Modifier.height(18.dp))
-    val ready = state as? BackupState.Ready
-    if (ready != null) {
-        if (ready.summary.added + ready.summary.updated > 0) {
-            PrimaryButton("Import", model::import, Modifier.fillMaxWidth())
-            SecondaryButton("Cancel", model::cancelImport)
-        } else {
-            PrimaryButton("OK", model::cancelImport, Modifier.fillMaxWidth())
+        val message = when (val current = state) {
+            BackupState.Idle -> null
+            is BackupState.Working -> current.text
+            is BackupState.Ready -> "Backup from ${date(current.file.exportedAt)}. ${previewText(current.summary)}"
+            is BackupState.Done -> current.text
+            is BackupState.Failed -> current.text
         }
-    } else {
-        val idle = state !is BackupState.Working
-        PrimaryButton(
-            "Export all words",
-            { create.start("gloss-${localDate(app.words.now(), ZoneId.systemDefault())}.json") },
-            Modifier.fillMaxWidth(),
-            enabled = idle && (lastExport?.total ?: 0) > 0,
+        Text(
+            if (pickerMissing) "This phone has no app for choosing files. Install a file manager, then try again." else message.orEmpty(),
+            Modifier.padding(top = if (message == null && !pickerMissing) 0.dp else 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            style = GlossType.Label,
         )
-        // Some file providers do not label JSON files, so every file can be chosen and is checked afterwards.
-        SecondaryButton("Import a backup", { open.start(arrayOf("*/*")) }, enabled = idle)
+        Spacer(Modifier.height(18.dp))
+        val ready = state as? BackupState.Ready
+        if (ready != null) {
+            if (ready.summary.added + ready.summary.updated > 0) {
+                PrimaryButton("Import", model::import, Modifier.fillMaxWidth())
+                SecondaryButton("Cancel", model::cancelImport)
+            } else {
+                PrimaryButton("OK", model::cancelImport, Modifier.fillMaxWidth())
+            }
+        } else {
+            val idle = state !is BackupState.Working
+            PrimaryButton(
+                "Export all words",
+                { create.start("gloss-${localDate(app.words.now(), ZoneId.systemDefault())}.json") },
+                Modifier.fillMaxWidth(),
+                enabled = idle && (lastExport?.total ?: 0) > 0,
+            )
+            // Some file providers do not label JSON files, so every file can be chosen and is checked afterwards.
+            SecondaryButton("Import a backup", { open.start(arrayOf("*/*")) }, enabled = idle)
+        }
     }
 }
 
@@ -181,19 +206,21 @@ private fun exportHint(last: LastExport): String = when {
 }
 
 @Composable
-private fun WidgetBlock() = Block("Word of the day", Gloss.colors.green) {
-    val context = LocalContext.current
-    val manager = remember { AppWidgetManager.getInstance(context) }
-    var refused by rememberSaveable { mutableStateOf(!manager.isRequestPinAppWidgetSupported) }
-    Text("A widget for your home screen that shows one of your words, new every day.")
-    if (refused) {
-        Text(
-            "To add it, touch and hold an empty spot on your home screen, choose Widgets, then Gloss.",
-            Modifier.padding(top = 8.dp),
-        )
-    } else {
-        Spacer(Modifier.height(18.dp))
-        PrimaryButton("Add the widget", { refused = !manager.requestPin(context) }, Modifier.fillMaxWidth())
+private fun WidgetBlock() = PastelSurface(PastelColors.Green, Modifier.fillMaxWidth()) {
+    Block("Word of the day") {
+        val context = LocalContext.current
+        val manager = remember { AppWidgetManager.getInstance(context) }
+        var refused by rememberSaveable { mutableStateOf(!manager.isRequestPinAppWidgetSupported) }
+        Text("A widget for your home screen that shows one of your words, new every day.")
+        if (refused) {
+            Text(
+                "To add it, touch and hold an empty spot on your home screen, choose Widgets, then Gloss.",
+                Modifier.padding(top = 8.dp),
+            )
+        } else {
+            Spacer(Modifier.height(18.dp))
+            PrimaryButton("Add the widget", { refused = !manager.requestPin(context) }, Modifier.fillMaxWidth())
+        }
     }
 }
 
