@@ -32,4 +32,20 @@ object DailyWord {
         ) ?: return others
         return (others + DailyPick(today, chosen.id)).sortedBy { it.day }.takeLast(REMEMBERED)
     }
+
+    /** Chooses a different usable word at random for [today], so the reader can switch as often as they like. */
+    fun pickAnother(
+        history: List<DailyPick>,
+        words: List<Word>,
+        today: LocalDate,
+        random: Random = Random.Default,
+    ): List<DailyPick> {
+        val usable = words.filterNot { it.definitionPending }
+        val others = history.filter { it.day != today }
+        if (usable.isEmpty()) return others
+        val currentId = history.find { it.day == today }?.wordId
+        val candidates = usable.filter { it.id != currentId }.ifEmpty { usable }
+        val chosen = candidates[random.nextInt(candidates.size)]
+        return (others + DailyPick(today, chosen.id)).sortedBy { it.day }.takeLast(REMEMBERED)
+    }
 }

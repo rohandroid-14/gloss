@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -124,8 +125,6 @@ fun AddScreen(
     Column(Modifier.fillMaxSize().background(Gloss.colors.green).safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 26.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             BarButton(GlossIcons.Close, "Close", { if (state.form.hasText) leaving = true else onClose() })
-            Spacer(Modifier.weight(1f))
-            if (!state.typing) LinkButton("Type or spell instead", model::useKeyboard)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             if (state.typing) TypedWord(state, dictation, model) else SpokenWord(state, dictation, mic)
@@ -140,6 +139,11 @@ fun AddScreen(
         ChosenMeaning(state) {
             focusManager.clearFocus()
             model.choose(it)
+        }
+        if (!state.typing) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 26.dp), contentAlignment = Alignment.Center) {
+                LinkButton("Type or spell instead", model::useKeyboard, alignment = Alignment.Center)
+            }
         }
         Actions(state, dictation, model, mic, listen, onOpen)
     }

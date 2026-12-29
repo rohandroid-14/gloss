@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,12 +31,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -43,15 +46,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -65,12 +71,21 @@ import io.github.rohandroid14.gloss.domain.localDate
 import io.github.rohandroid14.gloss.ui.components.BarButton
 import io.github.rohandroid14.gloss.ui.components.GlossIcons
 import io.github.rohandroid14.gloss.ui.components.PrimaryButton
+import io.github.rohandroid14.gloss.ui.theme.DarkPalette
 import io.github.rohandroid14.gloss.ui.theme.Gloss
 import io.github.rohandroid14.gloss.ui.theme.GlossType
+import io.github.rohandroid14.gloss.ui.theme.LightPalette
 import io.github.rohandroid14.gloss.ui.theme.ThemePreference
 import io.github.rohandroid14.gloss.widget.DailyWordWidgetReceiver
+import io.github.rohandroid14.gloss.widget.WidgetColorOption
+import io.github.rohandroid14.gloss.widget.WidgetPalette
+import io.github.rohandroid14.gloss.widget.WidgetRefresh
+import io.github.rohandroid14.gloss.widget.WidgetTextColor
+import io.github.rohandroid14.gloss.widget.newWordOfTheDay
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(app: GlossApp, onBack: () -> Unit) {
@@ -85,7 +100,7 @@ fun SettingsScreen(app: GlossApp, onBack: () -> Unit) {
     Page("Settings", onBack) {
         AppearanceBlock(app.theme)
         BackupBlock(app, model)
-        WidgetBlock()
+        WidgetBlock(app)
         AboutBlock(app.dictionary) { licence = it }
     }
 }
@@ -157,7 +172,7 @@ private fun ThemeOption(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-private val ThemeOptionShape = RoundedCornerShape(12.dp)
+private val ThemeOptionShape = CircleShape
 private val SecondaryButtonStyle = GlossType.Body.copy(fontSize = 18.sp)
 private val ExportDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy")
 
@@ -234,10 +249,20 @@ private fun exportHint(last: LastExport): String = when {
 }
 
 @Composable
-private fun WidgetBlock() = Block("Word of the day", Gloss.colors.sky) {
+private fun WidgetBlock(app: GlossApp) = Block("Word of the day", Gloss.colors.sky) {
     val context = LocalContext.current
     val manager = remember { AppWidgetManager.getInstance(context) }
     var refused by rememberSaveable { mutableStateOf(!manager.isRequestPinAppWidgetSupported) }
+    val style by app.widgetPrefs.style.collectAsStateWithLifecycle()
+    val dark by app.theme.darkMode.collectAsStateWithLifecycle()
+    val selectedBg = style.backgroundArgb ?: if (dark) DarkPalette.lilac.toArgb() else LightPalette.lilac.toArgb()
+    val selectedText = style.textColor
+        ?: style.backgroundArgb?.let { if (WidgetPalette.isDarkBackground(it)) WidgetTextColor.WHITE else WidgetTextColor.BLACK }
+        ?: if (dark) WidgetTextColor.WHITE else WidgetTextColor.BLACK
+    val uiScope = rememberCoroutineScope()
+    var status by rememberSaveable { mutableStateOf<String?>(null) }
+    var picking by remember { mutableStateOf(false) }
+
     Text("A widget for your home screen that shows one of your words, new every day.")
     if (refused) {
         Text(
@@ -247,6 +272,134 @@ private fun WidgetBlock() = Block("Word of the day", Gloss.colors.sky) {
     } else {
         Spacer(Modifier.height(18.dp))
         PrimaryButton("Add the widget", { refused = !manager.requestPin(context) }, Modifier.fillMaxWidth())
+    }
+
+    Text("Background color", Modifier.padding(top = 20.dp, bottom = 8.dp), style = GlossType.Label)
+    Column(Modifier.selectableGroup()) {
+        SwatchRow("Dark", WidgetPalette.darkColors, selectedBg) { argb ->
+            if (style.backgroundArgb == argb) return@SwatchRow
+            app.widgetPrefs.setBackgroundColor(argb)
+            app.scope.launch { WidgetRefresh.refresh(app) }
+        }
+        Spacer(Modifier.height(10.dp))
+        SwatchRow("Light", WidgetPalette.lightColors, selectedBg) { argb ->
+            if (style.backgroundArgb == argb) return@SwatchRow
+            app.widgetPrefs.setBackgroundColor(argb)
+            app.scope.launch { WidgetRefresh.refresh(app) }
+        }
+    }
+
+    Text("Text color", Modifier.padding(top = 18.dp, bottom = 8.dp), style = GlossType.Label)
+    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        TextColorOption("Black", selected = selectedText == WidgetTextColor.BLACK) {
+            if (style.textColor == WidgetTextColor.BLACK) return@TextColorOption
+            app.widgetPrefs.setTextColor(WidgetTextColor.BLACK)
+            app.scope.launch { WidgetRefresh.refresh(app) }
+        }
+        TextColorOption("White", selected = selectedText == WidgetTextColor.WHITE) {
+            if (style.textColor == WidgetTextColor.WHITE) return@TextColorOption
+            app.widgetPrefs.setTextColor(WidgetTextColor.WHITE)
+            app.scope.launch { WidgetRefresh.refresh(app) }
+        }
+    }
+
+    Spacer(Modifier.height(18.dp))
+    OutlinedButton(
+        onClick = {
+            if (picking) return@OutlinedButton
+            picking = true
+            uiScope.launch {
+                try {
+                    val picked = app.scope.async { app.newWordOfTheDay() }.await()
+                    status = if (picked != null) "Now showing: ${picked.term}" else "Add a word first to pick a daily word."
+                } finally {
+                    picking = false
+                }
+            }
+        },
+        modifier = Modifier.heightIn(min = 44.dp),
+        enabled = !picking,
+        shape = CircleShape,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Gloss.colors.ink),
+        border = BorderStroke(1.5.dp, Gloss.colors.ink),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+    ) {
+        Text("New daily word", style = GlossType.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    status?.let {
+        Text(
+            it,
+            Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            style = GlossType.Small,
+        )
+    }
+}
+
+@Composable
+private fun SwatchRow(
+    label: String,
+    options: List<WidgetColorOption>,
+    selectedArgb: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Text(label, Modifier.padding(bottom = 6.dp), style = GlossType.Small)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.forEach { option ->
+            ColorSwatch(option, selected = option.argb == selectedArgb) { onSelect(option.argb) }
+        }
+    }
+}
+
+@Composable
+private fun ColorSwatch(option: WidgetColorOption, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = option.name },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .then(if (selected) Modifier.border(2.dp, Gloss.colors.ink, CircleShape) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color(option.argb))
+                    .border(1.dp, Gloss.colors.ink.copy(alpha = 0.45f), CircleShape),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TextColorOption(text: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .widthIn(min = 88.dp)
+            .heightIn(min = 48.dp)
+            .clip(CircleShape)
+            .background(if (selected) Gloss.colors.ink else Gloss.colors.surface)
+            .border(1.5.dp, Gloss.colors.ink, CircleShape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = if (selected) Gloss.colors.onInk else Gloss.colors.ink,
+            style = GlossType.Small,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

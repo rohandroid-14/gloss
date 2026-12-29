@@ -1,6 +1,7 @@
 package io.github.rohandroid14.gloss.widget
 
 import android.annotation.SuppressLint
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
@@ -31,7 +32,6 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
-import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -42,6 +42,7 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
+import androidx.glance.unit.ColorProvider
 import io.github.rohandroid14.gloss.GlossApp
 import io.github.rohandroid14.gloss.MainActivity
 import io.github.rohandroid14.gloss.R
@@ -52,7 +53,6 @@ import io.github.rohandroid14.gloss.ui.theme.DarkPalette
 import io.github.rohandroid14.gloss.ui.theme.LightPalette
 import io.github.rohandroid14.gloss.ui.theme.Palette
 import kotlin.math.ceil
-import kotlin.math.roundToInt
 
 /** Home-screen card with one word a day from the reader's library. */
 class DailyWordWidget : GlanceAppWidget() {
@@ -64,9 +64,11 @@ class DailyWordWidget : GlanceAppWidget() {
         val first = app.wordOfTheDay()
         provideContent {
             val changes by WidgetRefresh.changes.collectAsState()
+            val style by app.widgetPrefs.style.collectAsState()
             val word by produceState(first, changes) { value = app.wordOfTheDay() }
             // Drawn again even when the word is the same, because the text size may have changed.
-            key(changes) { DailyWordCard(word) }
+            // Style changes recompose DailyWordCard directly without discarding its white bitmaps.
+            key(changes) { DailyWordCard(word, style) }
         }
     }
 }
@@ -75,10 +77,10 @@ class DailyWordWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget = DailyWordWidget()
 
     /** Runs when a widget is added, after a restart and after an app update. */
-    override fun onUpdate(context: Context, manager: android.appwidget.AppWidgetManager, ids: IntArray) {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         WidgetRefresh.schedule(context)
         WidgetRefresh.changed()
-        super.onUpdate(context, manager, ids)
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
     }
 
     override fun onDisabled(context: Context) {
@@ -89,7 +91,9 @@ class DailyWordWidgetReceiver : GlanceAppWidgetReceiver() {
 
 /** What fits in a widget of a given size. */
 internal data class CardLayout(
-    val padding: Int,
+    val horizontalPadding: Int,
+    val topPadding: Int,
+    val bottomPadding: Int,
     val compact: Boolean,
     val header: Boolean,
     val label: Boolean,
@@ -107,10 +111,19 @@ internal data class CardLayout(
             val width = size.width.value
             val height = size.height.value
             val compact = width < 200 || height < 150
-            val padding = when {
-                width < 140 || height < 120 -> 12
-                width < 260 || height < 180 -> 16
-                else -> 22
+            val horizontalPadding: Int
+            val topPadding: Int
+            val bottomPadding: Int
+            when {
+                width < 140 || height < 120 -> {
+                    horizontalPadding = 12; topPadding = 6; bottomPadding = 8
+                }
+                width < 260 || height < 180 -> {
+                    horizontalPadding = 14; topPadding = 8; bottomPadding = 10
+                }
+                else -> {
+                    horizontalPadding = 20; topPadding = 12; bottomPadding = 14
+                }
             }
             val markWidth: Int
             val markHeight: Int
@@ -128,9 +141,16 @@ internal data class CardLayout(
                 }
             }
             val header = true
-            val headerHeight = maxOf(if (compact) 32 else 42, micSize)
-            val headerGap = if (compact) 4 else HEADER_GAP
-            val left = (height - 2 * padding - headerHeight - headerGap).coerceAtLeast(24f)
+            val headerHeight = micSize
+            val headerGap = if (compact) 0 else 2
+            val sizingPadding = when {
+                width < 140 || height < 120 -> 12
+                width < 260 || height < 180 -> 16
+                else -> 22
+            }
+            val sizingHeader = maxOf(if (compact) 32 else 42, micSize)
+            val sizingGap = if (compact) 4 else 6
+            val left = (height - 2 * sizingPadding - sizingHeader - sizingGap).coerceAtLeast(24f)
             // The word gets at most about half of the room, the rest is for its meaning.
             val wordSp = (left * 0.42f / fontScale).coerceIn(14f, 58f)
             val titleSp = (wordSp * 0.72f)
@@ -138,7 +158,9 @@ internal data class CardLayout(
                 .coerceAtMost(maxOf(10f, wordSp - 2f))
                 .coerceAtLeast(10f)
             return CardLayout(
-                padding = padding,
+                horizontalPadding = horizontalPadding,
+                topPadding = topPadding,
+                bottomPadding = bottomPadding,
                 compact = compact,
                 header = header,
                 label = header && width >= 150,
@@ -156,14 +178,14 @@ internal data class CardLayout(
 }
 
 @Composable
-internal fun DailyWordCard(word: Word?) {
+internal fun DailyWordCard(word: Word?, style: WidgetStyle = WidgetStyle()) {
     val context = LocalContext.current
     val size = LocalSize.current
     val resources = context.resources
     val scale = resources.configuration.fontScale
     val density = resources.displayMetrics.density
     val layout = remember(size, scale) { CardLayout.of(size, scale) }
-    val inner = (size.width.value - 2 * layout.padding).coerceAtLeast(1f)
+    val inner = (size.width.value - 2 * layout.horizontalPadding).coerceAtLeast(1f)
     val route = if (word == null) Routes.ADD else Routes.word(word.id)
     val openWord = actionStartActivity(MainActivity.intent(context, route))
     val heading = word?.term ?: "Met a new word?"
@@ -174,7 +196,27 @@ internal fun DailyWordCard(word: Word?) {
     val respellingSp = if (layout.compact) 12f else 13f
     val meaningSp = if (layout.compact) 14f else 16f
 
-    val room = (size.height.value - 2 * layout.padding - if (layout.header) layout.headerHeight + layout.headerGap else 0)
+    val bgProvider = style.backgroundArgb?.let { solid(Color(it)) } ?: themed { lilac }
+    val resolvedTextColor = style.textColor ?: style.backgroundArgb?.let { bg ->
+        if (WidgetPalette.isDarkBackground(bg)) WidgetTextColor.WHITE else WidgetTextColor.BLACK
+    }
+    val inkProvider = when (resolvedTextColor) {
+        WidgetTextColor.BLACK -> solid(Color.Black)
+        WidgetTextColor.WHITE -> solid(Color.White)
+        null -> themed { ink }
+    }
+    val onInkProvider = when (resolvedTextColor) {
+        WidgetTextColor.BLACK -> solid(Color.White)
+        WidgetTextColor.WHITE -> solid(Color.Black)
+        null -> themed { onInk }
+    }
+    val markDrawable = when (resolvedTextColor) {
+        WidgetTextColor.BLACK -> R.drawable.widget_mark_black
+        WidgetTextColor.WHITE -> R.drawable.widget_mark_white
+        null -> R.drawable.widget_mark
+    }
+
+    val room = (size.height.value - layout.topPadding - layout.bottomPadding - if (layout.header) layout.headerHeight + layout.headerGap else 0)
         .coerceAtLeast(24f)
     val reservedBottom = if (respelling != null && !scrollRespelling) 18f * scale else 0f
     val wordMaxHeight = (room * 0.46f).coerceAtMost((room - reservedBottom).coerceAtLeast(room * 0.30f))
@@ -185,8 +227,8 @@ internal fun DailyWordCard(word: Word?) {
         MAX_BITMAP_WIDTH / inner,
         MAX_BITMAP_HEIGHT / wordMaxHeight.coerceAtLeast(1f),
     ).coerceAtLeast(0.5f)
-    val image = remember(heading, size, scale, bitmapDensity, respelling != null) {
-        wordImage(
+    val renderedWord = remember(heading, size, scale, bitmapDensity, respelling != null) {
+        renderWordImage(
             context,
             heading,
             (inner * bitmapDensity).toInt().coerceAtLeast(1),
@@ -195,22 +237,25 @@ internal fun DailyWordCard(word: Word?) {
             renderDensity = bitmapDensity,
         )
     }
+    val image = renderedWord.bitmap
 
     val title = context.getString(R.string.widget_name)
     val titleImage = if (layout.label) {
         val titleAvailWidth = (inner - layout.markWidth - layout.micSize - 12).coerceAtLeast(1f)
         val titleMaxWidth = (titleAvailWidth * bitmapDensity).toInt().coerceAtLeast(1)
-        val titleMaxHeight = minOf(
-            (layout.headerHeight * bitmapDensity).toInt().coerceAtLeast(1),
-            (image.height * 0.85f).roundToInt().coerceAtLeast(1),
+        val titleMaxHeight = (layout.headerHeight * bitmapDensity).toInt().coerceAtLeast(1)
+        val effectiveTitleSp = minOf(
+            layout.titleSp,
+            (renderedWord.sp - 2f).coerceAtLeast(10f),
+            (renderedWord.sp * 0.78f).coerceAtLeast(10f),
         )
-        remember(title, size, scale, bitmapDensity, image.height) {
+        remember(title, size, scale, bitmapDensity, effectiveTitleSp) {
             wordImage(
                 context,
                 title,
                 titleMaxWidth,
                 titleMaxHeight,
-                layout.titleSp,
+                effectiveTitleSp,
                 singleLineOnly = true,
                 renderDensity = bitmapDensity,
             )
@@ -251,10 +296,15 @@ internal fun DailyWordCard(word: Word?) {
         GlanceModifier
             .fillMaxSize()
             .appWidgetBackground()
-            .background(themed { lilac })
+            .background(bgProvider)
             .cornerRadius(android.R.dimen.system_app_widget_background_radius)
             .clickable(openWord)
-            .padding(layout.padding.dp),
+            .padding(
+                start = layout.horizontalPadding.dp,
+                end = layout.horizontalPadding.dp,
+                top = layout.topPadding.dp,
+                bottom = layout.bottomPadding.dp,
+            ),
     ) {
         if (layout.header) {
             Row(
@@ -262,7 +312,7 @@ internal fun DailyWordCard(word: Word?) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
-                    ImageProvider(R.drawable.widget_mark),
+                    ImageProvider(markDrawable),
                     null,
                     GlanceModifier.size(layout.markWidth.dp, layout.markHeight.dp),
                 )
@@ -275,7 +325,7 @@ internal fun DailyWordCard(word: Word?) {
                             ImageProvider(titleImage),
                             title,
                             GlanceModifier.size((titleImage.width / bitmapDensity).dp, (titleImage.height / bitmapDensity).dp),
-                            colorFilter = ColorFilter.tint(themed { ink }),
+                            colorFilter = ColorFilter.tint(inkProvider),
                         )
                     }
                 } else {
@@ -286,21 +336,25 @@ internal fun DailyWordCard(word: Word?) {
                     description = "Add a word",
                     size = layout.micSize.dp,
                     iconSize = layout.micIconSize.dp,
+                    inkProvider = inkProvider,
+                    onInkProvider = onInkProvider,
                     action = actionStartActivity(MainActivity.intent(context, Routes.ADD)),
                 )
             }
-            Spacer(GlanceModifier.height(layout.headerGap.dp))
+            if (layout.headerGap > 0) {
+                Spacer(GlanceModifier.height(layout.headerGap.dp))
+            }
         }
 
         Image(
             ImageProvider(image),
             heading,
             GlanceModifier.size((image.width / bitmapDensity).dp, (image.height / bitmapDensity).dp),
-            colorFilter = ColorFilter.tint(themed { ink }),
+            colorFilter = ColorFilter.tint(inkProvider),
         )
 
         if (respellingImage != null && respelling != null && !scrollRespelling) {
-            Spacer(GlanceModifier.height(2.dp))
+            Spacer(GlanceModifier.height(1.dp))
             Image(
                 ImageProvider(respellingImage),
                 respelling,
@@ -308,18 +362,19 @@ internal fun DailyWordCard(word: Word?) {
                     (respellingImage.width / respellingDensity).dp,
                     (respellingImage.height / respellingDensity).dp,
                 ),
-                colorFilter = ColorFilter.tint(themed { ink }),
+                colorFilter = ColorFilter.tint(inkProvider),
             )
         }
 
         ScrollableMeaning(
-            modifier = GlanceModifier.fillMaxWidth().defaultWeight().padding(top = 4.dp),
+            modifier = GlanceModifier.fillMaxWidth().defaultWeight().padding(top = 2.dp),
             respelling = if (scrollRespelling) respelling else null,
             respellingImage = if (scrollRespelling) respellingImage else null,
             respellingDensity = respellingDensity,
             meaning = text,
             meaningImage = meaningImage,
             meaningDensity = meaningDensity,
+            inkProvider = inkProvider,
             onClick = openWord,
         )
     }
@@ -334,6 +389,7 @@ private fun ScrollableMeaning(
     meaning: String,
     meaningImage: Bitmap,
     meaningDensity: Float,
+    inkProvider: ColorProvider,
     onClick: Action,
 ) {
     LazyColumn(modifier) {
@@ -347,7 +403,7 @@ private fun ScrollableMeaning(
                             (respellingImage.width / respellingDensity).dp,
                             (respellingImage.height / respellingDensity).dp,
                         ),
-                        colorFilter = ColorFilter.tint(themed { ink }),
+                        colorFilter = ColorFilter.tint(inkProvider),
                     )
                     Spacer(GlanceModifier.height(2.dp))
                 }
@@ -358,7 +414,7 @@ private fun ScrollableMeaning(
                         (meaningImage.width / meaningDensity).dp,
                         (meaningImage.height / meaningDensity).dp,
                     ),
-                    colorFilter = ColorFilter.tint(themed { ink }),
+                    colorFilter = ColorFilter.tint(inkProvider),
                 )
             }
         }
@@ -371,13 +427,15 @@ private fun ActionCircle(
     description: String,
     size: Dp,
     iconSize: Dp,
+    inkProvider: ColorProvider,
+    onInkProvider: ColorProvider,
     action: Action,
 ) {
     Box(
         GlanceModifier
             .size(size)
             .cornerRadius(size / 2)
-            .background(themed { ink })
+            .background(inkProvider)
             .clickable(action),
         contentAlignment = Alignment.Center,
     ) {
@@ -385,7 +443,7 @@ private fun ActionCircle(
             ImageProvider(icon),
             description,
             GlanceModifier.size(iconSize),
-            colorFilter = ColorFilter.tint(themed { onInk }),
+            colorFilter = ColorFilter.tint(onInkProvider),
         )
     }
 }
@@ -408,9 +466,13 @@ private fun bodyDensityFor(
     ).coerceAtLeast(0.5f)
 }
 
-private const val HEADER_GAP = 6
 private const val MAX_BITMAP_DENSITY = 2.5f
 private const val MAX_BODY_DENSITY = 2.0f
 
 @SuppressLint("RestrictedApi")
-private fun themed(color: Palette.() -> Color) = ColorProvider(day = LightPalette.color(), night = DarkPalette.color())
+private fun themed(color: Palette.() -> Color) =
+    androidx.glance.color.ColorProvider(day = LightPalette.color(), night = DarkPalette.color())
+
+@SuppressLint("RestrictedApi")
+private fun solid(color: Color) =
+    androidx.glance.color.ColorProvider(day = color, night = color)

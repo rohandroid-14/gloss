@@ -2,6 +2,9 @@ package io.github.rohandroid14.gloss
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -20,6 +23,9 @@ import io.github.rohandroid14.gloss.widget.DailyWordCard
 import io.github.rohandroid14.gloss.widget.DailyWords
 import io.github.rohandroid14.gloss.widget.MAX_BITMAP_WIDTH
 import io.github.rohandroid14.gloss.widget.MAX_BODY_BITMAP_HEIGHT
+import io.github.rohandroid14.gloss.widget.WidgetPalette
+import io.github.rohandroid14.gloss.widget.WidgetStyle
+import io.github.rohandroid14.gloss.widget.WidgetTextColor
 import io.github.rohandroid14.gloss.widget.figtreeTextImage
 import io.github.rohandroid14.gloss.widget.wordImage
 import io.github.rohandroid14.gloss.widget.wordOfTheDay
@@ -54,9 +60,15 @@ class WidgetTest {
         Word(5, term, term, entry(meaning, ipa), addedAt = 1, schedule = Schedule(0))
 
     /** Lays the widget out as a home screen would, and returns its views. */
-    private fun render(word: Word?, width: Int, height: Int, fontScale: Float = 1f): View {
+    private fun render(
+        word: Word?,
+        width: Int,
+        height: Int,
+        fontScale: Float = 1f,
+        style: WidgetStyle = WidgetStyle(),
+    ): View {
         val context = app.createConfigurationContext(Configuration(app.resources.configuration).also { it.fontScale = fontScale })
-        val content = runBlocking { GlanceRemoteViews().compose(context, DpSize(width.dp, height.dp)) { DailyWordCard(word) } }
+        val content = runBlocking { GlanceRemoteViews().compose(context, DpSize(width.dp, height.dp)) { DailyWordCard(word, style) } }
         lateinit var view: View
         instrumentation.runOnMainSync {
             val density = context.resources.displayMetrics.density
@@ -69,6 +81,35 @@ class WidgetTest {
             parent.layout(0, 0, w, h)
         }
         return view
+    }
+
+    private fun drawToBitmap(view: View): Bitmap {
+        val bitmap = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        instrumentation.runOnMainSync { view.draw(Canvas(bitmap)) }
+        return bitmap
+    }
+
+    private fun dominantOpaqueColor(view: View): Int {
+        val bitmap = drawToBitmap(view)
+        return try {
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            pixels.maxBy { Color.alpha(it) }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun assertNearRgb(label: String, expectedWhite: Boolean, pixel: Int) {
+        assertTrue("$label: pixel is visible (alpha=${Color.alpha(pixel)})", Color.alpha(pixel) >= 200)
+        val r = Color.red(pixel)
+        val g = Color.green(pixel)
+        val b = Color.blue(pixel)
+        if (expectedWhite) {
+            assertTrue("$label: expected white, got rgb($r,$g,$b)", r >= 245 && g >= 245 && b >= 245)
+        } else {
+            assertTrue("$label: expected black, got rgb($r,$g,$b)", r <= 10 && g <= 10 && b <= 10)
+        }
     }
 
     private fun View.all(): List<View> = listOf(this) + ((this as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { g.getChildAt(it).all() } } ?: emptyList())
@@ -155,7 +196,7 @@ class WidgetTest {
         // Standard size definition spans full inner width (no bottom buttons stealing horizontal room).
         val standard = render(halcyon, 340, 250)
         val standardMeaning = standard.described(meaning)!!
-        val innerPx = (340 - 2 * 22) * density
+        val innerPx = (340 - 2 * 20) * density
         assertTrue("definition spans full inner width: ${standardMeaning.width} vs $innerPx", standardMeaning.width > innerPx * 0.85f)
 
         // Small narrow sizes still show mic in top-right header and no Next button.
@@ -239,5 +280,70 @@ class WidgetTest {
         assertEquals(chosen, DailyWords(app).wordFor(today, words))
         val rest = words - chosen
         assertNotEquals(chosen, DailyWords(app).wordFor(today, rest))
+    }
+
+    @Test
+    fun customWidgetStyleRendersBackgroundAndTextColors() {
+        val meaning = "Calm, undisturbed, peaceful, serene."
+        val halcyon = word("halcyon", meaning, listOf("/ˈhæl.si.ən/"))
+        val density = app.resources.displayMetrics.density
+        val darkBg = WidgetPalette.darkColors.first().argb
+        val darkBgAlt = WidgetPalette.darkColors.last().argb
+        val lightBg = WidgetPalette.lightColors.first().argb
+        val lightBgAlt = WidgetPalette.lightColors.last().argb
+
+        val cases = listOf(
+            Triple("dark + explicit white", WidgetStyle(darkBg, WidgetTextColor.WHITE), true),
+            Triple("light + explicit black", WidgetStyle(lightBg, WidgetTextColor.BLACK), false),
+            Triple("dark + auto contrast", WidgetStyle(darkBgAlt, null), true),
+            Triple("light + auto contrast", WidgetStyle(lightBgAlt, null), false),
+            Triple("dark + explicit black override", WidgetStyle(darkBg, WidgetTextColor.BLACK), false),
+        )
+
+        for ((label, style, expectWhiteText) in cases) {
+            val view = render(halcyon, 340, 250, style = style)
+            val cardBitmap = drawToBitmap(view)
+            val bgPixel = try {
+                cardBitmap.getPixel(view.width / 2, (4 * density).toInt().coerceAtLeast(1))
+            } finally {
+                cardBitmap.recycle()
+            }
+            assertEquals("$label: background color", style.backgroundArgb, bgPixel)
+
+            val termImage = view.described("halcyon")
+            val titleImage = view.described("Word of the day")
+            val micIcon = view.described("Add a word")
+            assertNotNull("$label: word present", termImage)
+            assertNotNull("$label: title present", titleImage)
+            assertNotNull("$label: mic present", micIcon)
+
+            assertNearRgb("$label word", expectWhiteText, dominantOpaqueColor(termImage!!))
+            assertNearRgb("$label title", expectWhiteText, dominantOpaqueColor(titleImage!!))
+            assertNearRgb("$label mic icon", !expectWhiteText, dominantOpaqueColor(micIcon!!))
+        }
+    }
+
+    @Test
+    fun pickNewWordSwitchesAndPersistsForToday() = runBlocking {
+        listOf("one", "two", "three").forEach { app.words.add(NewWord(it, entry(it))) }
+        val words = app.words.all.first()
+        val today = LocalDate.of(2026, 12, 23)
+        val yesterday = today.minusDays(1)
+
+        val yesterdaysWord = DailyWords(app).wordFor(yesterday, words)!!
+        val initial = DailyWords(app).wordFor(today, words)!!
+
+        val switched = DailyWords(app).pickNewWord(today, words)!!
+        assertNotEquals("pickNewWord switches away from today's word", initial, switched)
+        assertEquals("switched word persists across instances", switched, DailyWords(app).wordFor(today, words))
+        assertEquals("yesterday's word is unchanged", yesterdaysWord, DailyWords(app).wordFor(yesterday, words))
+
+        var current = switched
+        repeat(5) {
+            val next = DailyWords(app).pickNewWord(today, words)!!
+            assertNotEquals(current, next)
+            assertEquals(next, DailyWords(app).wordFor(today, words))
+            current = next
+        }
     }
 }
