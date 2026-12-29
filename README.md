@@ -33,7 +33,7 @@ Gloss needs Android 12 or later and about 200 MB of free space, because it unpac
 **From a computer:** turn on *Developer options* and *USB debugging* on the phone, connect it by USB, download the `.apk` file, and run:
 
 ```
-adb install -r gloss-1.1.1.apk
+adb install -r gloss-1.1.2.apk
 ```
 
 `adb` comes with Android Studio, in `Android/Sdk/platform-tools`.
