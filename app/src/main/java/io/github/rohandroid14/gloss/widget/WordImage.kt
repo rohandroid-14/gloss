@@ -13,11 +13,22 @@ import kotlin.math.ceil
 
 /**
  * Draws text in the app's serif font, because the home screen cannot load fonts from an app.
- * The text is as large as fits, up to [maxSp], in one line if that stays readable and in two if not.
+ * The text is as large as fits, up to [maxSp], in one line if that stays readable and in two if not
+ * (or strictly one line when [singleLineOnly] is true).
  * It is drawn in white, to be tinted for light or dark mode.
  */
-fun wordImage(context: Context, text: String, maxWidth: Int, maxHeight: Int, maxSp: Float): Bitmap {
-    val density = context.resources.displayMetrics.density
+fun wordImage(
+    context: Context,
+    text: String,
+    maxWidth: Int,
+    maxHeight: Int,
+    maxSp: Float,
+    singleLineOnly: Boolean = false,
+    renderDensity: Float = context.resources.displayMetrics.density,
+): Bitmap {
+    val density = renderDensity.coerceAtLeast(0.5f)
+    val safeWidth = maxWidth.coerceIn(1, MAX_BITMAP_WIDTH)
+    val safeHeight = maxHeight.coerceIn(1, MAX_BITMAP_HEIGHT)
     val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
         typeface = context.resources.getFont(R.font.caslon)
         color = Color.WHITE
@@ -25,22 +36,32 @@ fun wordImage(context: Context, text: String, maxWidth: Int, maxHeight: Int, max
 
     fun fitting(sizes: IntProgression, lines: Int): StaticLayout? = sizes.firstNotNullOfOrNull { dp ->
         paint.textSize = dp * density
-        StaticLayout.Builder.obtain(text, 0, text.length, paint, maxWidth)
+        StaticLayout.Builder.obtain(text, 0, text.length, paint, safeWidth)
             .setIncludePad(false)
             .setBreakStrategy(LineBreaker.BREAK_STRATEGY_BALANCED)
             .build()
-            .takeIf { it.lineCount <= lines && it.height <= maxHeight }
+            .takeIf { it.lineCount <= lines && it.height <= safeHeight }
     }
 
-    val largest = (maxSp * context.resources.configuration.fontScale).toInt()
-    // A phrase can be divided at a space, but a single word is split only when it would become too small to read.
-    val smallestLine = if (text.any(Char::isWhitespace)) 24 else 14
-    val layout = fitting(largest downTo minOf(smallestLine, largest), lines = 1)
-        ?: fitting(largest downTo SMALLEST, lines = 2)
-        ?: fitting(SMALLEST downTo 1, lines = 3)
-        ?: StaticLayout.Builder.obtain(text, 0, text.length, paint, maxWidth).setMaxLines(1).build()
-    val width = (0 until layout.lineCount).maxOf { ceil(layout.getLineMax(it)).toInt() }.coerceIn(1, maxWidth)
-    return createBitmap(width, maxOf(1, layout.height)).also { layout.draw(Canvas(it)) }
+    val largest = maxOf(1, (maxSp * context.resources.configuration.fontScale).toInt())
+    val layout = if (singleLineOnly) {
+        fitting(largest downTo 1, lines = 1)
+            ?: StaticLayout.Builder.obtain(text, 0, text.length, paint, safeWidth)
+                .setIncludePad(false)
+                .setMaxLines(1)
+                .build()
+    } else {
+        // A phrase can be divided at a space, but a single word is split only when it would become too small to read.
+        val smallestLine = if (text.any(Char::isWhitespace)) 24 else 14
+        fitting(largest downTo minOf(smallestLine, largest), lines = 1)
+            ?: fitting(largest downTo SMALLEST, lines = 2)
+            ?: fitting(SMALLEST downTo 1, lines = 3)
+            ?: StaticLayout.Builder.obtain(text, 0, text.length, paint, safeWidth).setMaxLines(1).build()
+    }
+    val width = (0 until layout.lineCount).maxOf { ceil(layout.getLineMax(it)).toInt() }.coerceIn(1, safeWidth)
+    return createBitmap(width, layout.height.coerceIn(1, safeHeight)).also { layout.draw(Canvas(it)) }
 }
 
 private const val SMALLEST = 12
+internal const val MAX_BITMAP_WIDTH = 960
+internal const val MAX_BITMAP_HEIGHT = 320

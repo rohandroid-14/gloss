@@ -1,12 +1,17 @@
 package io.github.rohandroid14.gloss
 
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import io.github.rohandroid14.gloss.data.db.Word
 import io.github.rohandroid14.gloss.domain.DailyPick
 import io.github.rohandroid14.gloss.domain.DailyWord
 import io.github.rohandroid14.gloss.domain.Schedule
+import io.github.rohandroid14.gloss.widget.CardLayout
+import io.github.rohandroid14.gloss.widget.advanceHistory
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -103,5 +108,58 @@ class DailyWordTest {
         var history = emptyList<DailyPick>()
         repeat(1000) { history = DailyWord.choose(history, words(1L..5), today.plusDays(it.toLong())) }
         assertEquals(400, history.size)
+    }
+
+    @Test
+    fun advanceHandlesEmptyPendingAndSingleWord() {
+        val past = listOf(DailyPick(today.minusDays(1), 99))
+        val (emptyAfter, emptyWord) = advanceHistory(past, emptyList(), today)
+        assertNull(emptyWord)
+        assertEquals(past, emptyAfter)
+
+        val (pendingAfter, pendingWord) = advanceHistory(past, listOf(word(1, pending = true)), today)
+        assertNull(pendingWord)
+        assertEquals(past, pendingAfter)
+
+        val only = word(7)
+        val (singleAfter, singleWord) = advanceHistory(past, listOf(only, word(8, pending = true)), today)
+        assertEquals(only, singleWord)
+        assertEquals(7L, singleAfter.on(today))
+        assertEquals(99L, singleAfter.on(today.minusDays(1)))
+        val (againAfter, againWord) = advanceHistory(singleAfter, listOf(only), today)
+        assertEquals(only, againWord)
+        assertEquals(singleAfter, againAfter)
+    }
+
+    @Test
+    fun advanceCyclesThroughAllUsableWordsAndPreservesPastDays() {
+        val yesterday = today.minusDays(1)
+        val library = listOf(word(1), word(2, pending = true), word(3), word(4))
+        var history = listOf(DailyPick(yesterday, 4L))
+        history = DailyWord.choose(history, library, today)
+        val startId = history.on(today)!!
+        val seen = mutableListOf(startId)
+
+        repeat(3) {
+            val (nextHistory, nextWord) = advanceHistory(history, library, today)
+            history = nextHistory
+            seen += nextWord!!.id
+            assertEquals(4L, history.on(yesterday))
+        }
+
+        assertEquals(setOf(1L, 3L, 4L), seen.take(3).toSet())
+        assertEquals("wraps back to starting word", startId, seen.last())
+    }
+
+    @Test
+    fun cardLayoutKeepsTitleStrictlySmallerThanWord() {
+        for ((width, height) in listOf(110 to 100, 140 to 160, 150 to 160, 250 to 110, 340 to 250, 380 to 420)) {
+            for (scale in listOf(1f, 2f)) {
+                val layout = CardLayout.of(DpSize(width.dp, height.dp), scale)
+                assertTrue("$width x $height @ $scale", layout.titleSp < layout.wordSp - 1f)
+            }
+        }
+        assertTrue(CardLayout.of(DpSize(150.dp, 160.dp), 1f).label)
+        assertTrue(!CardLayout.of(DpSize(140.dp, 160.dp), 1f).label)
     }
 }
