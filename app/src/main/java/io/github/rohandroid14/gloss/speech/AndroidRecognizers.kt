@@ -56,7 +56,11 @@ private class AndroidRecognizer(private val recognizer: SpeechRecognizer) : Reco
         recognizer.setRecognitionListener(Adapter(events))
         recognizer.startListening(
             request(language).apply {
-                if (slowly) putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_500L)
+                if (slowly) {
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 5_000L)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 4_000L)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 10_000L)
+                }
             },
         )
     }

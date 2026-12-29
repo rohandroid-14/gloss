@@ -296,7 +296,7 @@ class ViewModelTest {
 
         model.form { copy(note = "Dorothea") }
         model.dictation.listen(AddTarget.Form(FormField.Note))
-        assertFalse(speech.slowly)
+        assertTrue(speech.slowly)
         speech.say("and her uncle")
         assertEquals("Dorothea and her uncle", model.state.value.form.note)
         model.dictation.listen(AddTarget.Form(FormField.SourceTitle))

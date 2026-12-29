@@ -96,8 +96,12 @@ class EditViewModel(
     val sources: StateFlow<List<Source>> = words.all.map { sourcesOf(it).take(8) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    // Slow for the spelling, because it is often said letter by letter.
-    val dictation = Dictation<EditTarget>(speech, isSlow = { it == EditTarget.Spelling }) { target, heard ->
+    // Slow for the spelling, because it is often said letter by letter, and for form fields during continuous dictation.
+    val dictation = Dictation<EditTarget>(
+        speech,
+        isSlow = { it == EditTarget.Spelling || it is EditTarget.Form },
+        isContinuous = { it is EditTarget.Form },
+    ) { target, heard ->
         when (target) {
             is EditTarget.Form -> form { withSpoken(target.field, heard.first()) }
             EditTarget.Spelling -> look(heard.first(), typing = false) { finder.corrected(heard) }

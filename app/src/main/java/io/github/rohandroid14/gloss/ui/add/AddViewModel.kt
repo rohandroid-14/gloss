@@ -81,7 +81,12 @@ class AddViewModel(
     val sources: StateFlow<List<Source>> = words.all.map { sourcesOf(it).take(8) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val dictation = Dictation<AddTarget>(speech, isSlow = { it == AddTarget.Spelling }, onHeard = ::heard)
+    val dictation = Dictation<AddTarget>(
+        speech,
+        isSlow = { it == AddTarget.Spelling || it is AddTarget.Form },
+        isContinuous = { it is AddTarget.Form },
+        onHeard = ::heard,
+    )
 
     private var search: Job? = null
     private var saving = false
