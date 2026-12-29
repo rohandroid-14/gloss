@@ -8,7 +8,9 @@ import kotlinx.serialization.Serializable
 
 /** [inText] is the label inside a sentence. */
 enum class LibrarySort(val label: String, val inText: String) {
-    NEWEST("Newest", "newest"), A_TO_Z("A to Z", "A to Z"), DUE_SOONEST("Due soonest", "due soonest")
+    NEWEST("Add order", "add order"),
+    A_TO_Z("Alphabetical order", "alphabetical order"),
+    DUE_SOONEST("Due soonest", "due soonest"),
 }
 
 @Serializable
@@ -24,9 +26,10 @@ data class LibraryQuery(
 /** The words that fit [query], in its order. Expects the list newest first; words found by name come before the rest. */
 fun List<Word>.matching(query: LibraryQuery): List<Word> {
     val text = plain(query.text)
+    val source = query.source?.let(::plain)
     val found = filter { word ->
         (query.state == null || word.state == query.state) &&
-            (query.source == null || plain(word.sourceTitle) == plain(query.source)) &&
+            (source == null || plain(word.sourceTitle) == source) &&
             (text.isEmpty() || word.searched().any { text in plain(it) })
     }
     val sorted = when (query.sort) {
@@ -50,6 +53,15 @@ fun sourcesOf(words: List<Word>): List<Source> = words
     .filter { it.sourceTitle.isNotBlank() }
     .distinctBy { plain(it.sourceTitle) }
     .map { Source(it.sourceTitle, it.sourceType) }
+
+/** Accent-folded uppercase starting letter for alphabetical grouping, or '#' for non-letters. */
+fun groupLetter(term: String): Char {
+    val first = term.firstOrNull(Char::isLetterOrDigit) ?: return '#'
+    if (!first.isLetter()) return '#'
+    if (first.code < 128) return first.uppercaseChar()
+    val base = Normalizer.normalize(first.toString(), Normalizer.Form.NFD).firstOrNull(Char::isLetter) ?: return '#'
+    return base.uppercaseChar()
+}
 
 private val accents = Regex("\\p{M}+")
 

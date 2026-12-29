@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,14 +17,16 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,9 +42,11 @@ import io.github.rohandroid14.gloss.GlossApp
 import io.github.rohandroid14.gloss.data.db.Word
 import io.github.rohandroid14.gloss.domain.LibraryQuery
 import io.github.rohandroid14.gloss.domain.LibrarySort
+import io.github.rohandroid14.gloss.domain.groupLetter
 import io.github.rohandroid14.gloss.domain.isSameDay
 import io.github.rohandroid14.gloss.ui.Routes
 import io.github.rohandroid14.gloss.ui.components.BarButton
+import io.github.rohandroid14.gloss.ui.components.Choice
 import io.github.rohandroid14.gloss.ui.components.FittedWord
 import io.github.rohandroid14.gloss.ui.components.GlossIcons
 import io.github.rohandroid14.gloss.ui.components.LinkButton
@@ -59,7 +64,9 @@ fun LibraryScreen(app: GlossApp, go: (String) -> Unit, contentPadding: PaddingVa
     val query by model.query.collectAsStateWithLifecycle()
     var finding by rememberSaveable { mutableStateOf(false) }
     val list = rememberLazyListState()
-    val onOpen = { word: Word -> go(Routes.word(word.id)) }
+    val onOpen = remember(go) { { word: Word -> go(Routes.word(word.id)) } }
+    val selectNewest = remember(model) { { model.search { copy(sort = LibrarySort.NEWEST) } } }
+    val selectAlphabetical = remember(model) { { model.search { copy(sort = LibrarySort.A_TO_Z) } } }
     val stopFinding = {
         finding = false
         model.search(LibraryQuery(sort = query.sort))
@@ -67,17 +74,39 @@ fun LibraryScreen(app: GlossApp, go: (String) -> Unit, contentPadding: PaddingVa
     BackHandler(enabled = finding, onBack = stopFinding)
     LaunchedEffect(state?.query) { if (finding) list.scrollToItem(0) }
 
+    val library = state
+    // The big block is about what was just read, so it only leads the plain, newest-first list.
+    val latest = library?.shown?.firstOrNull()
+        ?.takeIf { !finding && !library.query.narrows && library.query.sort == LibrarySort.NEWEST }
+    val alphabetical = library?.query?.sort == LibrarySort.A_TO_Z
+    val rows = remember(library?.shown, latest) {
+        val shown = library?.shown.orEmpty()
+        if (latest != null) shown.drop(1) else shown
+    }
+    val showRules = remember(rows, alphabetical) {
+        if (!alphabetical) null
+        else BooleanArray(rows.size).also { rules ->
+            if (rows.size > 1) {
+                var prev = groupLetter(rows[0].term)
+                for (i in 1 until rows.size) {
+                    val next = groupLetter(rows[i].term)
+                    rules[i - 1] = prev != next
+                    prev = next
+                }
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize().imePadding()) {
         // Not part of the list, which scrolls to the top after each letter; the next key press would get lost.
         if (finding) {
             Box(Modifier.padding(top = contentPadding.calculateTopPadding())) {
-                FindBar(query, state?.sources.orEmpty(), model::search, stopFinding)
+                FindBar(query, library?.sources.orEmpty(), model::search, stopFinding)
             }
         }
         val listPadding = if (finding) PaddingValues(bottom = contentPadding.calculateBottomPadding()) else contentPadding
         LazyColumn(Modifier.fillMaxSize(), list, listPadding) {
-            val library = state
-            item(key = "top") {
+            item(key = "top", contentType = "top") {
                 if (!finding) {
                     SectionHeader {
                         if (library != null && library.total > 0) BarButton(GlossIcons.Search, "Search and sort", { finding = true })
@@ -90,22 +119,31 @@ fun LibraryScreen(app: GlossApp, go: (String) -> Unit, contentPadding: PaddingVa
                 if (library != null) Title(library, finding)
             }
             if (library == null) return@LazyColumn
-            when {
-                library.total == 0 -> item(key = "empty") { Empty() }
-                library.shown.isEmpty() -> item(key = "none") { NoResults { model.search(LibraryQuery(sort = query.sort)) } }
+            if (!finding && library.total > 0) {
+                item(key = "sort", contentType = "sort") {
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 14.dp).selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Choice(LibrarySort.NEWEST.label, library.query.sort == LibrarySort.NEWEST, selectNewest)
+                        Choice(LibrarySort.A_TO_Z.label, library.query.sort == LibrarySort.A_TO_Z, selectAlphabetical)
+                    }
+                }
             }
-            // The big block is about what was just read, so it only leads the plain, newest-first list.
-            val latest = library.shown.firstOrNull()
-                ?.takeIf { !finding && !library.query.narrows && library.query.sort == LibrarySort.NEWEST }
+            when {
+                library.total == 0 -> item(key = "empty", contentType = "empty") { Empty() }
+                library.shown.isEmpty() -> item(key = "none", contentType = "none") { NoResults { model.search(LibraryQuery(sort = query.sort)) } }
+            }
             if (latest != null) {
-                item(key = "latest") {
+                item(key = "latest", contentType = "latest") {
                     LatestWord(latest, isSameDay(latest.addedAt, library.now), { onOpen(latest) }) { app.speaker.speak(latest.term) }
                 }
             } else if (library.shown.isNotEmpty()) {
-                item(key = "line") { Rule() }
+                item(key = "line", contentType = "line") { Rule() }
             }
-            items(if (latest != null) library.shown.drop(1) else library.shown, key = Word::id, contentType = { "word" }) { word ->
-                WordRow(word) { onOpen(word) }
+            itemsIndexed(rows, key = { _, word -> word.id }, contentType = { _, _ -> "word" }) { index, word ->
+                WordRow(word, showRule = showRules?.get(index) ?: true) { onOpen(word) }
             }
         }
     }
@@ -117,7 +155,8 @@ private fun Title(library: LibraryState, finding: Boolean) {
     val words = if (library.total == 1) "1 word" else "${library.total} words"
     val count = when {
         library.query.narrows -> "${library.shown.size} of $words"
-        library.query.sort != LibrarySort.NEWEST -> "$words, ${library.query.sort.inText}"
+        library.query.sort == LibrarySort.DUE_SOONEST -> "$words, ${library.query.sort.inText}"
+        finding && library.query.sort != LibrarySort.NEWEST -> "$words, ${library.query.sort.inText}"
         else -> words
     }
     if (finding) {
@@ -171,7 +210,7 @@ private fun LatestWord(word: Word, addedToday: Boolean, onClick: () -> Unit, onS
 }
 
 @Composable
-private fun WordRow(word: Word, onClick: () -> Unit) {
+private fun WordRow(word: Word, showRule: Boolean = true, onClick: () -> Unit) {
     val source = word.sourceTitle.ifEmpty { word.sourceType.label }
     Column(Modifier.clickable(onClick = onClick)) {
         Column(Modifier.padding(horizontal = 26.dp, vertical = 13.dp)) {
@@ -184,7 +223,7 @@ private fun WordRow(word: Word, onClick: () -> Unit) {
             Text(word.shownMeaning, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (stacked && source.isNotEmpty()) SourceText(source)
         }
-        Rule()
+        if (showRule) Rule()
     }
 }
 

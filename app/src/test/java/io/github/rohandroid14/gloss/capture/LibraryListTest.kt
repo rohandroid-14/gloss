@@ -6,6 +6,7 @@ import io.github.rohandroid14.gloss.domain.LibraryQuery
 import io.github.rohandroid14.gloss.domain.LibrarySort
 import io.github.rohandroid14.gloss.domain.Source
 import io.github.rohandroid14.gloss.domain.addedText
+import io.github.rohandroid14.gloss.domain.groupLetter
 import io.github.rohandroid14.gloss.domain.matching
 import io.github.rohandroid14.gloss.domain.nextReviewText
 import io.github.rohandroid14.gloss.domain.sourcesOf
@@ -75,4 +76,26 @@ class LibraryListTest {
 
     @Test
     fun keepsOnlyUsefulLabels() = assertEquals("literary, not formal", usageOf(listOf("countable", "literary", "uncountable", "not-formal")))
+
+    @Test
+    fun groupsTermsByStartingLetter() {
+        assertEquals('E', groupLetter("Éclat"))
+        assertEquals('A', groupLetter("apple"))
+        assertEquals('Z', groupLetter("  zebra"))
+        assertEquals('#', groupLetter("123"))
+        assertEquals('#', groupLetter(""))
+    }
+
+    @Test
+    fun placesAlphabeticalLetterBoundariesOnlyBetweenDifferentLetters() {
+        val sample = listOf(word("zephyr"), word("apricot"), word("echo"), word("apple"))
+            .matching(LibraryQuery(sort = LibrarySort.A_TO_Z))
+        assertEquals(listOf("apple", "apricot", "echo", "zephyr"), sample.map { it.term })
+
+        val showRules = sample.mapIndexed { index, word ->
+            val nextLetter = sample.getOrNull(index + 1)?.let { groupLetter(it.term) }
+            nextLetter != null && groupLetter(word.term) != nextLetter
+        }
+        assertEquals(listOf(false, true, true, false), showRules)
+    }
 }
