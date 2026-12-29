@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,7 +44,6 @@ import io.github.rohandroid14.gloss.data.db.Word
 import io.github.rohandroid14.gloss.domain.LibraryQuery
 import io.github.rohandroid14.gloss.domain.LibrarySort
 import io.github.rohandroid14.gloss.domain.groupLetter
-import io.github.rohandroid14.gloss.domain.isSameDay
 import io.github.rohandroid14.gloss.ui.Routes
 import io.github.rohandroid14.gloss.ui.components.BarButton
 import io.github.rohandroid14.gloss.ui.components.Choice
@@ -144,7 +142,7 @@ fun LibraryScreen(app: GlossApp, go: (String) -> Unit, contentPadding: PaddingVa
             }
             if (latest != null) {
                 item(key = "latest", contentType = "latest") {
-                    LatestWord(latest, isSameDay(latest.addedAt, library.now), { onOpen(latest) }) { app.speaker.speak(latest.term) }
+                    LatestWord(latest, { onOpen(latest) }) { app.speaker.speak(latest.term) }
                 }
             } else if (library.shown.isNotEmpty()) {
                 item(key = "line", contentType = "line") { Rule() }
@@ -211,21 +209,16 @@ private fun NoResults(onClear: () -> Unit) {
 }
 
 @Composable
-private fun LatestWord(word: Word, addedToday: Boolean, onClick: () -> Unit, onSpeak: () -> Unit) {
+private fun LatestWord(word: Word, onClick: () -> Unit, onSpeak: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().background(Gloss.colors.lilac).clickable(onClick = onClick)
             .padding(start = 26.dp, end = 26.dp, top = 14.dp, bottom = 18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (addedToday) "Added today" else "Latest",
-                Modifier.clip(CircleShape).background(Gloss.colors.surface.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 6.dp),
-                style = GlossType.Small,
-            )
             Spacer(Modifier.weight(1f))
             BarButton(GlossIcons.Sound, "Hear ${word.term}", onSpeak)
         }
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(10.dp))
         FittedWord(word.term, style = GlossType.Title)
         Text(word.shownMeaning, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
