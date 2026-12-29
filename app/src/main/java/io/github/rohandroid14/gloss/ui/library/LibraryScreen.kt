@@ -36,7 +36,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.rohandroid14.gloss.GlossApp
-import io.github.rohandroid14.gloss.data.db.SourceType
 import io.github.rohandroid14.gloss.data.db.Word
 import io.github.rohandroid14.gloss.domain.LibraryQuery
 import io.github.rohandroid14.gloss.domain.LibrarySort
@@ -173,7 +172,7 @@ private fun LatestWord(word: Word, addedToday: Boolean, onClick: () -> Unit, onS
 
 @Composable
 private fun WordRow(word: Word, onClick: () -> Unit) {
-    val source = word.sourceTitle.ifEmpty { word.sourceType.label.takeIf { word.sourceType != SourceType.BOOK }.orEmpty() }
+    val source = word.sourceTitle.ifEmpty { word.sourceType.label }
     Column(Modifier.clickable(onClick = onClick)) {
         Column(Modifier.padding(horizontal = 26.dp, vertical = 13.dp)) {
             // Side by side, very large text would squeeze the word.

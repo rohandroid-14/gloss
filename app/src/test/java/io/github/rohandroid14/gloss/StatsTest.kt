@@ -178,8 +178,15 @@ class StatsTest {
         assertEquals(5, stats.topSources.size)
         assertEquals(listOf("Dracula" to 2, "Dracula" to 1, "Middlemarch" to 1), stats.topSources.take(3).map { it.title to it.count })
         assertEquals(
-            listOf(SourceType.ARTICLE to 6, SourceType.BOOK to 3, SourceType.VIDEO to 1, SourceType.PODCAST to 1, null to 1),
+            listOf(SourceType.ARTICLE to 6, SourceType.BOOK to 4, SourceType.VIDEO to 1, SourceType.PODCAST to 1),
             stats.types,
         )
+    }
+
+    @Test
+    fun untitledBookCountsAsBook() {
+        val stats = stats(listOf(word("2026-12-03T10:00", source = "", type = SourceType.BOOK)), "2026-12-23T12:00")
+        assertEquals(listOf(SourceType.BOOK to 1), stats.types)
+        assertTrue(stats.topSources.isEmpty())
     }
 }

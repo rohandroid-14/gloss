@@ -30,7 +30,7 @@ data class Stats(
     /** Oldest week first, seven days each. The current week includes days still to come. */
     val heatmap: List<List<Added>>,
     val topSources: List<SourceCount>,
-    /** Most frequent first. Null counts the words saved without a source. */
+    /** Most frequent first. Every word is counted under its [SourceType]. */
     val types: List<Pair<SourceType?, Int>>,
 )
 
@@ -50,7 +50,7 @@ fun stats(words: List<Word>, reviews: List<Review>, now: Long, zone: ZoneId, fir
         reviewsThisWeek = reviews.count { localDate(it.reviewedAt, zone) in weekStart..weekStart.plusDays(6) },
         heatmap = (HEATMAP_WEEKS - 1 downTo 0L).map { week(perDay, weekStart.minusWeeks(it)) },
         topSources = topSources(words),
-        types = words.groupingBy { word -> word.sourceType.takeIf { word.hasSource } }.eachCount().toList()
+        types = words.groupingBy { word -> word.sourceType as SourceType? }.eachCount().toList()
             .sortedWith(compareBy({ it.first == null }, { -it.second }, { it.first })),
     )
 }
@@ -95,9 +95,6 @@ private fun week(perDay: Map<LocalDate, Int>, start: LocalDate) =
 
 private fun range(perDay: Map<LocalDate, Int>, from: LocalDate, until: LocalDate) =
     Added(from, until, generateSequence(from) { it.plusDays(1) }.takeWhile { it < until }.sumOf { perDay[it] ?: 0 })
-
-/** An untitled book is what a card looks like when the source was simply left blank. */
-private val Word.hasSource get() = sourceTitle.isNotBlank() || sourceType != SourceType.BOOK
 
 /** The same title typed with other capitals is one source; the latest spelling is shown. */
 private fun topSources(words: List<Word>) = words
