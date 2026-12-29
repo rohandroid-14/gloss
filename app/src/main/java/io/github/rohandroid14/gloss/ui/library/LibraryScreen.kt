@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,22 +80,27 @@ fun LibraryScreen(app: GlossApp, go: (String) -> Unit, contentPadding: PaddingVa
     // The big block is about what was just read, so it only leads the plain, newest-first list.
     val latest = library?.shown?.firstOrNull()
         ?.takeIf { !finding && !library.query.narrows && library.query.sort == LibrarySort.NEWEST }
-    val alphabetical = library?.query?.sort == LibrarySort.A_TO_Z
+    val alphabetical = library?.query?.sort == LibrarySort.A_TO_Z && library.query.text.isBlank()
     val rows = remember(library?.shown, latest) {
         val shown = library?.shown.orEmpty()
         if (latest != null) shown.drop(1) else shown
     }
-    val showRules = remember(rows, alphabetical) {
-        if (!alphabetical) null
-        else BooleanArray(rows.size).also { rules ->
-            if (rows.size > 1) {
-                var prev = groupLetter(rows[0].term)
-                for (i in 1 until rows.size) {
-                    val next = groupLetter(rows[i].term)
-                    rules[i - 1] = prev != next
+    val alphabeticalMarks = remember(rows, alphabetical) {
+        if (!alphabetical || rows.isEmpty()) null
+        else {
+            val badges = CharArray(rows.size)
+            val rules = BooleanArray(rows.size)
+            var prev = groupLetter(rows[0].term)
+            badges[0] = prev
+            for (i in 1 until rows.size) {
+                val next = groupLetter(rows[i].term)
+                if (next != prev) {
+                    badges[i] = next
+                    rules[i - 1] = true
                     prev = next
                 }
             }
+            AlphabeticalMarks(badges, rules)
         }
     }
 
@@ -142,8 +149,23 @@ fun LibraryScreen(app: GlossApp, go: (String) -> Unit, contentPadding: PaddingVa
             } else if (library.shown.isNotEmpty()) {
                 item(key = "line", contentType = "line") { Rule() }
             }
-            itemsIndexed(rows, key = { _, word -> word.id }, contentType = { _, _ -> "word" }) { index, word ->
-                WordRow(word, showRule = showRules?.get(index) ?: true) { onOpen(word) }
+            itemsIndexed(
+                rows,
+                key = { _, word -> word.id },
+                contentType = { index, _ ->
+                    if (alphabeticalMarks != null && alphabeticalMarks.letterBadges[index] != '\u0000') "word_headed" else "word"
+                },
+            ) { index, word ->
+                val badge = alphabeticalMarks?.letterBadges?.get(index)?.takeIf { it != '\u0000' }
+                val showRule = alphabeticalMarks?.showRules?.get(index) ?: true
+                if (badge != null) {
+                    Column {
+                        LetterBadge(badge)
+                        WordRow(word, showRule = showRule, showSource = !alphabetical) { onOpen(word) }
+                    }
+                } else {
+                    WordRow(word, showRule = showRule, showSource = !alphabetical) { onOpen(word) }
+                }
             }
         }
     }
@@ -209,19 +231,44 @@ private fun LatestWord(word: Word, addedToday: Boolean, onClick: () -> Unit, onS
     }
 }
 
+private class AlphabeticalMarks(val letterBadges: CharArray, val showRules: BooleanArray)
+
+private val BadgeShape = RoundedCornerShape(8.dp)
+
 @Composable
-private fun WordRow(word: Word, showRule: Boolean = true, onClick: () -> Unit) {
-    val source = word.sourceTitle.ifEmpty { word.sourceType.label }
-    Column(Modifier.clickable(onClick = onClick)) {
+private fun LetterBadge(letter: Char) {
+    Box(
+        Modifier
+            .padding(start = 26.dp, top = 14.dp, bottom = 2.dp)
+            .sizeIn(minWidth = 28.dp, minHeight = 28.dp)
+            .clip(BadgeShape)
+            .background(Gloss.colors.lilac)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            letter.toString(),
+            color = Gloss.colors.ink,
+            style = GlossType.LetterMark,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+private fun WordRow(word: Word, showRule: Boolean = true, showSource: Boolean = true, onClick: () -> Unit) {
+    val source = if (showSource) word.sourceTitle.ifEmpty { word.sourceType.label } else ""
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(horizontal = 26.dp, vertical = 13.dp)) {
             // Side by side, very large text would squeeze the word.
             val stacked = LocalDensity.current.fontScale > 1.3f
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FittedWord(word.term, Modifier.weight(1f).alignByBaseline(), GlossType.Word)
-                if (!stacked) SourceText(source, Modifier.widthIn(max = 130.dp).alignByBaseline())
+                if (showSource && !stacked) SourceText(source, Modifier.widthIn(max = 130.dp).alignByBaseline())
             }
             Text(word.shownMeaning, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (stacked && source.isNotEmpty()) SourceText(source)
+            if (showSource && stacked && source.isNotEmpty()) SourceText(source)
         }
         if (showRule) Rule()
     }

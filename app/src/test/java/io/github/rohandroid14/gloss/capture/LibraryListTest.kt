@@ -98,4 +98,13 @@ class LibraryListTest {
         }
         assertEquals(listOf(false, true, true, false), showRules)
     }
+
+    @Test
+    fun usesConciseSortLabels() {
+        assertEquals("Recent", LibrarySort.NEWEST.label)
+        assertEquals("recent", LibrarySort.NEWEST.inText)
+        assertEquals("Alphabetical", LibrarySort.A_TO_Z.label)
+        assertEquals("alphabetical", LibrarySort.A_TO_Z.inText)
+        assertEquals("Due soonest", LibrarySort.DUE_SOONEST.label)
+    }
 }

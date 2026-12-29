@@ -113,6 +113,7 @@ object GlossType {
     val Title = TextStyle(fontFamily = Caslon, fontSize = 52.sp, lineHeight = 56.sp)
     val Heading = TextStyle(fontFamily = Caslon, fontSize = 40.sp, lineHeight = 45.sp)
     val Word = TextStyle(fontFamily = Caslon, fontSize = 30.sp, lineHeight = 34.sp)
+    val LetterMark = TextStyle(fontFamily = Caslon, fontSize = 18.sp, lineHeight = 20.sp)
 }
 
 // For the few ready-made parts: buttons in dialogs, and menus.

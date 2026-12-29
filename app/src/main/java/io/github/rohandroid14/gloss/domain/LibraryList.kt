@@ -8,8 +8,8 @@ import kotlinx.serialization.Serializable
 
 /** [inText] is the label inside a sentence. */
 enum class LibrarySort(val label: String, val inText: String) {
-    NEWEST("Add order", "add order"),
-    A_TO_Z("Alphabetical order", "alphabetical order"),
+    NEWEST("Recent", "recent"),
+    A_TO_Z("Alphabetical", "alphabetical"),
     DUE_SOONEST("Due soonest", "due soonest"),
 }
 

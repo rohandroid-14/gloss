@@ -12,7 +12,9 @@ import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -27,9 +29,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -40,10 +45,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -55,7 +63,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.rohandroid14.gloss.GlossApp
 import io.github.rohandroid14.gloss.domain.localDate
 import io.github.rohandroid14.gloss.ui.components.BarButton
-import io.github.rohandroid14.gloss.ui.components.Choice
 import io.github.rohandroid14.gloss.ui.components.GlossIcons
 import io.github.rohandroid14.gloss.ui.components.PrimaryButton
 import io.github.rohandroid14.gloss.ui.theme.Gloss
@@ -121,12 +128,36 @@ internal fun Block(title: String, color: Color? = null, content: @Composable Col
 private fun AppearanceBlock(theme: ThemePreference) = Block("Appearance", Gloss.colors.lilac) {
     val dark by theme.darkMode.collectAsStateWithLifecycle()
     Text("Choose dark or light mode.")
-    Row(Modifier.padding(top = 14.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Choice("Dark", selected = dark, onClick = { theme.setDarkMode(true) })
-        Choice("Light", selected = !dark, onClick = { theme.setDarkMode(false) })
+    Row(Modifier.padding(top = 14.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ThemeOption("Dark", selected = dark, onClick = { theme.setDarkMode(true) })
+        ThemeOption("Light", selected = !dark, onClick = { theme.setDarkMode(false) })
     }
 }
 
+@Composable
+private fun ThemeOption(text: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .widthIn(min = 116.dp)
+            .heightIn(min = 48.dp)
+            .clip(ThemeOptionShape)
+            .background(if (selected) Gloss.colors.ink else Gloss.colors.surface)
+            .border(1.5.dp, Gloss.colors.ink, ThemeOptionShape)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = if (selected) Gloss.colors.onInk else Gloss.colors.ink,
+            style = GlossType.Small,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+private val ThemeOptionShape = RoundedCornerShape(12.dp)
 private val SecondaryButtonStyle = GlossType.Body.copy(fontSize = 18.sp)
 private val ExportDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy")
 
