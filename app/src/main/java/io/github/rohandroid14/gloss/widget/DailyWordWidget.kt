@@ -116,13 +116,13 @@ internal data class CardLayout(
             val bottomPadding: Int
             when {
                 width < 140 || height < 120 -> {
-                    horizontalPadding = 12; topPadding = 6; bottomPadding = 8
+                    horizontalPadding = 12; topPadding = 6; bottomPadding = 6
                 }
                 width < 260 || height < 180 -> {
-                    horizontalPadding = 14; topPadding = 8; bottomPadding = 10
+                    horizontalPadding = 14; topPadding = 8; bottomPadding = 8
                 }
                 else -> {
-                    horizontalPadding = 20; topPadding = 12; bottomPadding = 14
+                    horizontalPadding = 20; topPadding = 12; bottomPadding = 12
                 }
             }
             val markWidth: Int
@@ -142,7 +142,7 @@ internal data class CardLayout(
             }
             val header = true
             val headerHeight = micSize
-            val headerGap = if (compact) 0 else 2
+            val headerGap = 0
             val sizingPadding = when {
                 width < 140 || height < 120 -> 12
                 width < 260 || height < 180 -> 16
@@ -177,6 +177,98 @@ internal data class CardLayout(
     }
 }
 
+/** Proportional vertical bands for the body below the widget header. */
+internal data class SectionHeights(
+    val wordBandDp: Float,
+    val wordToRespellingGapDp: Float,
+    val respellingBandDp: Float,
+    val respellingToMeaningGapDp: Float,
+    val meaningBandDp: Float,
+    val scrollRespelling: Boolean,
+) {
+    companion object {
+        fun compute(
+            totalHeightDp: Float,
+            topPadding: Int,
+            bottomPadding: Int,
+            headerHeight: Int,
+            wordImgHeightDp: Float,
+            respellingImgHeightDp: Float,
+            compact: Boolean,
+            fontScale: Float,
+            meaningSp: Float,
+        ): SectionHeights {
+            val bodyHeight = (totalHeightDp - topPadding - bottomPadding - headerHeight).coerceAtLeast(24f)
+            val wordToRespellingGap = if (respellingImgHeightDp > 0f) {
+                if (compact) 4f else 6f
+            } else {
+                0f
+            }
+            val respellingToMeaningGap = if (respellingImgHeightDp > 0f) {
+                if (compact) 1f else 2f
+            } else {
+                if (compact) 2f else 4f
+            }
+            val minMeaning = (meaningSp * fontScale * 1.35f).coerceAtLeast(16f)
+            val canShowSeparateRespelling = respellingImgHeightDp > 0f &&
+                (wordImgHeightDp + respellingImgHeightDp + minMeaning + wordToRespellingGap + respellingToMeaningGap <= bodyHeight)
+
+            if (canShowSeparateRespelling) {
+                val available = (bodyHeight - wordToRespellingGap - respellingToMeaningGap).coerceAtLeast(12f)
+                val idealWord = available * (30f / 80f)
+                val idealRespelling = available * (10f / 80f)
+                val respellingBand = maxOf(idealRespelling, respellingImgHeightDp)
+                val respellingExtra = (respellingBand - idealRespelling).coerceAtLeast(0f)
+                val wordSlack = (idealWord - wordImgHeightDp).coerceAtLeast(0f)
+                val borrowFromWord = minOf(respellingExtra, wordSlack)
+                var wordBand = maxOf(idealWord - borrowFromWord, wordImgHeightDp)
+                if (wordBand + respellingBand + minMeaning > available) {
+                    val maxWord = (available - respellingBand - minMeaning).coerceAtLeast(wordImgHeightDp)
+                    wordBand = wordBand.coerceAtMost(maxWord)
+                }
+                val meaningBand = (available - wordBand - respellingBand).coerceAtLeast(minMeaning)
+                return SectionHeights(
+                    wordBandDp = wordBand,
+                    wordToRespellingGapDp = wordToRespellingGap,
+                    respellingBandDp = respellingBand,
+                    respellingToMeaningGapDp = respellingToMeaningGap,
+                    meaningBandDp = meaningBand,
+                    scrollRespelling = false,
+                )
+            }
+
+            if (respellingImgHeightDp <= 0f) {
+                val available = (bodyHeight - respellingToMeaningGap).coerceAtLeast(12f)
+                val idealWord = available * (35f / 80f)
+                val wordBand = maxOf(idealWord, wordImgHeightDp)
+                    .coerceAtMost((available - minMeaning).coerceAtLeast(wordImgHeightDp))
+                val meaningBand = (available - wordBand).coerceAtLeast(12f)
+                return SectionHeights(
+                    wordBandDp = wordBand,
+                    wordToRespellingGapDp = 0f,
+                    respellingBandDp = 0f,
+                    respellingToMeaningGapDp = respellingToMeaningGap,
+                    meaningBandDp = meaningBand,
+                    scrollRespelling = false,
+                )
+            }
+
+            val gap = if (compact) 1f else 2f
+            val available = (bodyHeight - gap).coerceAtLeast(12f)
+            val wordBand = wordImgHeightDp.coerceAtMost(available * 0.65f)
+            val meaningBand = (available - wordBand).coerceAtLeast(12f)
+            return SectionHeights(
+                wordBandDp = wordBand,
+                wordToRespellingGapDp = 0f,
+                respellingBandDp = 0f,
+                respellingToMeaningGapDp = gap,
+                meaningBandDp = meaningBand,
+                scrollRespelling = true,
+            )
+        }
+    }
+}
+
 @Composable
 internal fun DailyWordCard(word: Word?, style: WidgetStyle = WidgetStyle()) {
     val context = LocalContext.current
@@ -192,7 +284,6 @@ internal fun DailyWordCard(word: Word?, style: WidgetStyle = WidgetStyle()) {
     val text = if (word == null) "Tap to add it. A word from your library appears here every day." else word.meaning
     val ipa = remember(word) { word?.entry?.ipa?.firstOrNull() ?: word?.entries?.firstNotNullOfOrNull { it.ipa.firstOrNull() } }
     val respelling = remember(ipa) { ipa?.let(::ipaToRespelling) }
-    val scrollRespelling = size.height.value < 140 * scale
     val respellingSp = if (layout.compact) 12f else 13f
     val meaningSp = if (layout.compact) 14f else 16f
 
@@ -218,8 +309,7 @@ internal fun DailyWordCard(word: Word?, style: WidgetStyle = WidgetStyle()) {
 
     val room = (size.height.value - layout.topPadding - layout.bottomPadding - if (layout.header) layout.headerHeight + layout.headerGap else 0)
         .coerceAtLeast(24f)
-    val reservedBottom = if (respelling != null && !scrollRespelling) 18f * scale else 0f
-    val wordMaxHeight = (room * 0.46f).coerceAtMost((room - reservedBottom).coerceAtLeast(room * 0.30f))
+    val wordMaxHeight = room * 0.46f
     // Keep RemoteViews bitmap IPC payload lean on high-DPI and tablet screens while preserving dp sizing.
     val bitmapDensity = minOf(
         density,
@@ -227,7 +317,7 @@ internal fun DailyWordCard(word: Word?, style: WidgetStyle = WidgetStyle()) {
         MAX_BITMAP_WIDTH / inner,
         MAX_BITMAP_HEIGHT / wordMaxHeight.coerceAtLeast(1f),
     ).coerceAtLeast(0.5f)
-    val renderedWord = remember(heading, size, scale, bitmapDensity, respelling != null) {
+    val renderedWord = remember(heading, size, scale, bitmapDensity) {
         renderWordImage(
             context,
             heading,
@@ -292,6 +382,21 @@ internal fun DailyWordCard(word: Word?, style: WidgetStyle = WidgetStyle()) {
         )
     }
 
+    val wordImgHeightDp = image.height / bitmapDensity
+    val respellingImgHeightDp = respellingImage?.let { it.height / respellingDensity } ?: 0f
+    val meaningImgHeightDp = meaningImage.height / meaningDensity
+    val sections = SectionHeights.compute(
+        totalHeightDp = size.height.value,
+        topPadding = layout.topPadding,
+        bottomPadding = layout.bottomPadding,
+        headerHeight = if (layout.header) layout.headerHeight else 0,
+        wordImgHeightDp = wordImgHeightDp,
+        respellingImgHeightDp = respellingImgHeightDp,
+        compact = layout.compact,
+        fontScale = scale,
+        meaningSp = meaningSp,
+    )
+
     Column(
         GlanceModifier
             .fillMaxSize()
@@ -341,42 +446,73 @@ internal fun DailyWordCard(word: Word?, style: WidgetStyle = WidgetStyle()) {
                     action = actionStartActivity(MainActivity.intent(context, Routes.ADD)),
                 )
             }
-            if (layout.headerGap > 0) {
-                Spacer(GlanceModifier.height(layout.headerGap.dp))
-            }
         }
 
-        Image(
-            ImageProvider(image),
-            heading,
-            GlanceModifier.size((image.width / bitmapDensity).dp, (image.height / bitmapDensity).dp),
-            colorFilter = ColorFilter.tint(inkProvider),
-        )
-
-        if (respellingImage != null && respelling != null && !scrollRespelling) {
-            Spacer(GlanceModifier.height(1.dp))
+        Box(
+            GlanceModifier.fillMaxWidth().height(sections.wordBandDp.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
             Image(
-                ImageProvider(respellingImage),
-                respelling,
-                GlanceModifier.size(
-                    (respellingImage.width / respellingDensity).dp,
-                    (respellingImage.height / respellingDensity).dp,
-                ),
+                ImageProvider(image),
+                heading,
+                GlanceModifier.size((image.width / bitmapDensity).dp, wordImgHeightDp.dp),
                 colorFilter = ColorFilter.tint(inkProvider),
             )
         }
 
-        ScrollableMeaning(
-            modifier = GlanceModifier.fillMaxWidth().defaultWeight().padding(top = 2.dp),
-            respelling = if (scrollRespelling) respelling else null,
-            respellingImage = if (scrollRespelling) respellingImage else null,
-            respellingDensity = respellingDensity,
-            meaning = text,
-            meaningImage = meaningImage,
-            meaningDensity = meaningDensity,
-            inkProvider = inkProvider,
-            onClick = openWord,
-        )
+        if (sections.wordToRespellingGapDp > 0f) {
+            Spacer(GlanceModifier.height(sections.wordToRespellingGapDp.dp))
+        }
+
+        if (!sections.scrollRespelling && respellingImage != null && respelling != null && sections.respellingBandDp > 0f) {
+            Box(
+                GlanceModifier.fillMaxWidth().height(sections.respellingBandDp.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Image(
+                    ImageProvider(respellingImage),
+                    respelling,
+                    GlanceModifier.size(
+                        (respellingImage.width / respellingDensity).dp,
+                        respellingImgHeightDp.dp,
+                    ),
+                    colorFilter = ColorFilter.tint(inkProvider),
+                )
+            }
+        }
+
+        if (sections.respellingToMeaningGapDp > 0f) {
+            Spacer(GlanceModifier.height(sections.respellingToMeaningGapDp.dp))
+        }
+
+        if (!sections.scrollRespelling && meaningImgHeightDp <= sections.meaningBandDp - MEANING_FIT_MARGIN_DP) {
+            Box(
+                GlanceModifier.fillMaxWidth().defaultWeight().clickable(openWord),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Image(
+                    ImageProvider(meaningImage),
+                    text,
+                    GlanceModifier.size(
+                        (meaningImage.width / meaningDensity).dp,
+                        meaningImgHeightDp.dp,
+                    ),
+                    colorFilter = ColorFilter.tint(inkProvider),
+                )
+            }
+        } else {
+            ScrollableMeaning(
+                modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                respelling = if (sections.scrollRespelling) respelling else null,
+                respellingImage = if (sections.scrollRespelling) respellingImage else null,
+                respellingDensity = respellingDensity,
+                meaning = text,
+                meaningImage = meaningImage,
+                meaningDensity = meaningDensity,
+                inkProvider = inkProvider,
+                onClick = openWord,
+            )
+        }
     }
 }
 
@@ -468,6 +604,7 @@ private fun bodyDensityFor(
 
 private const val MAX_BITMAP_DENSITY = 2.5f
 private const val MAX_BODY_DENSITY = 2.0f
+private const val MEANING_FIT_MARGIN_DP = 2f
 
 @SuppressLint("RestrictedApi")
 private fun themed(color: Palette.() -> Color) =

@@ -124,6 +124,7 @@ fun BrowseScreen(app: GlossApp, go: (String) -> Unit, onClose: () -> Unit) {
                         modifier = Modifier.fillMaxSize(),
                         cardColor = browseCardColor(page).asPastel(),
                         usePastelSurface = true,
+                        canFlipBack = true,
                     )
                 }
             }

@@ -57,6 +57,7 @@ fun FlipCard(
     modifier: Modifier = Modifier,
     cardColor: Color? = null,
     usePastelSurface: Boolean = false,
+    canFlipBack: Boolean = false,
 ) {
     val angle by animateFloatAsState(if (flipped) 180f else 0f, tween(380), label = "flip")
     val answer = angle > 90f
@@ -64,7 +65,10 @@ fun FlipCard(
     var wordTop by remember { mutableIntStateOf(0) }
     // Where the answer does not fit, start at the word instead of the space above it.
     LaunchedEffect(answer) {
-        if (!answer) return@LaunchedEffect
+        if (!answer) {
+            scroll.scrollTo(0)
+            return@LaunchedEffect
+        }
         withFrameNanos { } // the answer has to be laid out before there is anything to scroll
         scroll.scrollTo(wordTop)
     }
@@ -74,7 +78,7 @@ fun FlipCard(
     }
     if (usePastelSurface && cardColor != null) {
         PastelSurface(cardColor, turnModifier) {
-            FlipCardContent(word, flipped, answer, scroll, onFlip, onSpeak) { wordTop = it }
+            FlipCardContent(word, flipped, answer, scroll, onFlip, onSpeak, canFlipBack) { wordTop = it }
         }
     } else {
         FlipCardContent(
@@ -84,6 +88,7 @@ fun FlipCard(
             scroll = scroll,
             onFlip = onFlip,
             onSpeak = onSpeak,
+            canFlipBack = canFlipBack,
             modifier = turnModifier.background(cardColor ?: stateColor(word.state)),
         ) { wordTop = it }
     }
@@ -97,13 +102,16 @@ private fun FlipCardContent(
     scroll: ScrollState,
     onFlip: () -> Unit,
     onSpeak: () -> Unit,
+    canFlipBack: Boolean,
     modifier: Modifier = Modifier,
     onWordTop: (Int) -> Unit,
 ) {
+    val canTap = !flipped || canFlipBack
+    val clickLabel = if (flipped) "Show word" else "Show meaning"
     Column(
         modifier
             .fillMaxSize()
-            .then(if (flipped) Modifier else Modifier.clickable(onClickLabel = "Show meaning", onClick = onFlip))
+            .then(if (canTap) Modifier.clickable(onClickLabel = clickLabel, onClick = onFlip) else Modifier)
             .verticalScroll(scroll)
             .padding(26.dp),
         verticalArrangement = Arrangement.SpaceBetween,

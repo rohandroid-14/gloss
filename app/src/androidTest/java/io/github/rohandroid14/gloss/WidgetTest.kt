@@ -19,10 +19,12 @@ import io.github.rohandroid14.gloss.data.db.Word
 import io.github.rohandroid14.gloss.data.dictionary.DictionaryEntry
 import io.github.rohandroid14.gloss.data.dictionary.Sense
 import io.github.rohandroid14.gloss.domain.Schedule
+import io.github.rohandroid14.gloss.widget.CardLayout
 import io.github.rohandroid14.gloss.widget.DailyWordCard
 import io.github.rohandroid14.gloss.widget.DailyWords
 import io.github.rohandroid14.gloss.widget.MAX_BITMAP_WIDTH
 import io.github.rohandroid14.gloss.widget.MAX_BODY_BITMAP_HEIGHT
+import io.github.rohandroid14.gloss.widget.SectionHeights
 import io.github.rohandroid14.gloss.widget.WidgetPalette
 import io.github.rohandroid14.gloss.widget.WidgetStyle
 import io.github.rohandroid14.gloss.widget.WidgetTextColor
@@ -30,6 +32,7 @@ import io.github.rohandroid14.gloss.widget.figtreeTextImage
 import io.github.rohandroid14.gloss.widget.wordImage
 import io.github.rohandroid14.gloss.widget.wordOfTheDay
 import java.time.LocalDate
+import kotlin.math.abs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -344,6 +347,67 @@ class WidgetTest {
             assertNotEquals(current, next)
             assertEquals(next, DailyWords(app).wordFor(today, words))
             current = next
+        }
+    }
+
+    @Test
+    fun shortOneLineMeaningIsVerticallyCenteredInSection4() {
+        val shortMeaning = "Serene and calm."
+        val halcyon = word("halcyon", shortMeaning, listOf("/ˈhæl.si.ən/"))
+        val density = app.resources.displayMetrics.density
+
+        for ((width, height) in listOf(340 to 250, 220 to 160)) {
+            val view = render(halcyon, width, height)
+            val termImage = checkNotNull(view.described("halcyon")) { "$width x $height: word exists" }
+            val respellingImage = checkNotNull(view.described("HAL-see-uhn")) { "$width x $height: respelling exists" }
+            val definition = checkNotNull(view.described(shortMeaning)) { "$width x $height: meaning exists" }
+
+            val viewSpot = IntArray(2).also { view.getLocationInWindow(it) }
+            val respellingSpot = IntArray(2).also { respellingImage.getLocationInWindow(it) }
+            val defSpot = IntArray(2).also { definition.getLocationInWindow(it) }
+
+            assertTrue(
+                "$width x $height: meaning inside card bounds",
+                defSpot[0] >= viewSpot[0] &&
+                    defSpot[1] >= viewSpot[1] &&
+                    defSpot[0] + definition.width <= viewSpot[0] + view.width &&
+                    defSpot[1] + definition.height <= viewSpot[1] + view.height,
+            )
+            assertTrue(
+                "$width x $height: meaning below respelling",
+                respellingSpot[1] + respellingImage.height < defSpot[1],
+            )
+
+            val layout = CardLayout.of(DpSize(width.dp, height.dp), 1f)
+            val meaningSp = if (layout.compact) 14f else 16f
+            val sections = SectionHeights.compute(
+                totalHeightDp = height.toFloat(),
+                topPadding = layout.topPadding,
+                bottomPadding = layout.bottomPadding,
+                headerHeight = layout.headerHeight,
+                wordImgHeightDp = termImage.height / density,
+                respellingImgHeightDp = respellingImage.height / density,
+                compact = layout.compact,
+                fontScale = 1f,
+                meaningSp = meaningSp,
+            )
+            val section4Top = viewSpot[1] + (
+                layout.topPadding +
+                    layout.headerHeight +
+                    sections.wordBandDp +
+                    sections.wordToRespellingGapDp +
+                    sections.respellingBandDp +
+                    sections.respellingToMeaningGapDp
+                ) * density
+            val section4Bottom = viewSpot[1] + view.height - layout.bottomPadding * density
+            val topGap = defSpot[1] - section4Top
+            val bottomGap = section4Bottom - (defSpot[1] + definition.height)
+            assertTrue("$width x $height: positive top gap ($topGap)", topGap > 0f)
+            assertTrue("$width x $height: positive bottom gap ($bottomGap)", bottomGap > 0f)
+            assertTrue(
+                "$width x $height: equal top/bottom gap in Section 4 (top=$topGap, bottom=$bottomGap)",
+                abs(topGap - bottomGap) <= 4f * density,
+            )
         }
     }
 }

@@ -28,6 +28,7 @@ object GlossIcons {
 
     val Keyboard = icon("M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6 10h.1M10 10h.1M14 10h.1M18 10h.1M8 14h8")
     val Plus = icon("M12 5v14M5 12h14")
+    val ChevronDown = icon("M6 9l6 6 6-6")
 
     private fun icon(path: String) = ImageVector.Builder(
         defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,

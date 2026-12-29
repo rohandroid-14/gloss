@@ -10,14 +10,16 @@ import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +42,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +65,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -262,6 +267,7 @@ private fun WidgetBlock(app: GlossApp) = Block("Word of the day", Gloss.colors.s
     val uiScope = rememberCoroutineScope()
     var status by rememberSaveable { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
+    var customizeExpanded by rememberSaveable { mutableStateOf(false) }
 
     Text("A widget for your home screen that shows one of your words, new every day.")
     if (refused) {
@@ -274,64 +280,96 @@ private fun WidgetBlock(app: GlossApp) = Block("Word of the day", Gloss.colors.s
         PrimaryButton("Add the widget", { refused = !manager.requestPin(context) }, Modifier.fillMaxWidth())
     }
 
-    Text("Background color", Modifier.padding(top = 20.dp, bottom = 8.dp), style = GlossType.Label)
-    Column(Modifier.selectableGroup()) {
-        SwatchRow("Dark", WidgetPalette.darkColors, selectedBg) { argb ->
-            if (style.backgroundArgb == argb) return@SwatchRow
-            app.widgetPrefs.setBackgroundColor(argb)
-            app.scope.launch { WidgetRefresh.refresh(app) }
-        }
-        Spacer(Modifier.height(10.dp))
-        SwatchRow("Light", WidgetPalette.lightColors, selectedBg) { argb ->
-            if (style.backgroundArgb == argb) return@SwatchRow
-            app.widgetPrefs.setBackgroundColor(argb)
-            app.scope.launch { WidgetRefresh.refresh(app) }
-        }
+    Spacer(Modifier.height(12.dp))
+    val chevronRotation by animateFloatAsState(if (customizeExpanded) 180f else 0f, label = "widgetChevron")
+    Row(
+        Modifier
+            .heightIn(min = 48.dp)
+            .clip(CircleShape)
+            .border(1.5.dp, Gloss.colors.ink, CircleShape)
+            .clickable(role = Role.Button) { customizeExpanded = !customizeExpanded }
+            .semantics { stateDescription = if (customizeExpanded) "Expanded" else "Collapsed" }
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            "Customize widget",
+            Modifier.weight(1f, fill = false),
+            style = GlossType.Label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Icon(
+            GlossIcons.ChevronDown,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp).rotate(chevronRotation),
+            tint = Gloss.colors.ink,
+        )
     }
 
-    Text("Text color", Modifier.padding(top = 18.dp, bottom = 8.dp), style = GlossType.Label)
-    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        TextColorOption("Black", selected = selectedText == WidgetTextColor.BLACK) {
-            if (style.textColor == WidgetTextColor.BLACK) return@TextColorOption
-            app.widgetPrefs.setTextColor(WidgetTextColor.BLACK)
-            app.scope.launch { WidgetRefresh.refresh(app) }
-        }
-        TextColorOption("White", selected = selectedText == WidgetTextColor.WHITE) {
-            if (style.textColor == WidgetTextColor.WHITE) return@TextColorOption
-            app.widgetPrefs.setTextColor(WidgetTextColor.WHITE)
-            app.scope.launch { WidgetRefresh.refresh(app) }
-        }
-    }
-
-    Spacer(Modifier.height(18.dp))
-    OutlinedButton(
-        onClick = {
-            if (picking) return@OutlinedButton
-            picking = true
-            uiScope.launch {
-                try {
-                    val picked = app.scope.async { app.newWordOfTheDay() }.await()
-                    status = if (picked != null) "Now showing: ${picked.term}" else "Add a word first to pick a daily word."
-                } finally {
-                    picking = false
+    AnimatedVisibility(visible = customizeExpanded) {
+        Column {
+            Text("Background color", Modifier.padding(top = 20.dp, bottom = 8.dp), style = GlossType.Label)
+            Column(Modifier.selectableGroup()) {
+                SwatchRow("Dark", WidgetPalette.darkColors, selectedBg) { argb ->
+                    if (style.backgroundArgb == argb) return@SwatchRow
+                    app.widgetPrefs.setBackgroundColor(argb)
+                    app.scope.launch { WidgetRefresh.refresh(app) }
+                }
+                Spacer(Modifier.height(10.dp))
+                SwatchRow("Light", WidgetPalette.lightColors, selectedBg) { argb ->
+                    if (style.backgroundArgb == argb) return@SwatchRow
+                    app.widgetPrefs.setBackgroundColor(argb)
+                    app.scope.launch { WidgetRefresh.refresh(app) }
                 }
             }
-        },
-        modifier = Modifier.heightIn(min = 44.dp),
-        enabled = !picking,
-        shape = CircleShape,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Gloss.colors.ink),
-        border = BorderStroke(1.5.dp, Gloss.colors.ink),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-    ) {
-        Text("New daily word", style = GlossType.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-    status?.let {
-        Text(
-            it,
-            Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            style = GlossType.Small,
-        )
+
+            Text("Text color", Modifier.padding(top = 18.dp, bottom = 8.dp), style = GlossType.Label)
+            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TextColorOption("Black", selected = selectedText == WidgetTextColor.BLACK) {
+                    if (style.textColor == WidgetTextColor.BLACK) return@TextColorOption
+                    app.widgetPrefs.setTextColor(WidgetTextColor.BLACK)
+                    app.scope.launch { WidgetRefresh.refresh(app) }
+                }
+                TextColorOption("White", selected = selectedText == WidgetTextColor.WHITE) {
+                    if (style.textColor == WidgetTextColor.WHITE) return@TextColorOption
+                    app.widgetPrefs.setTextColor(WidgetTextColor.WHITE)
+                    app.scope.launch { WidgetRefresh.refresh(app) }
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            OutlinedButton(
+                onClick = {
+                    if (picking) return@OutlinedButton
+                    picking = true
+                    uiScope.launch {
+                        try {
+                            val picked = app.scope.async { app.newWordOfTheDay() }.await()
+                            status = if (picked != null) "Now showing: ${picked.term}" else "Add a word first to pick a daily word."
+                        } finally {
+                            picking = false
+                        }
+                    }
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+                enabled = !picking,
+                shape = CircleShape,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Gloss.colors.ink),
+                border = BorderStroke(1.5.dp, Gloss.colors.ink),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+            ) {
+                Text("New daily word", style = GlossType.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            status?.let {
+                Text(
+                    it,
+                    Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    style = GlossType.Small,
+                )
+            }
+        }
     }
 }
 
@@ -343,21 +381,25 @@ private fun SwatchRow(
     onSelect: (Int) -> Unit,
 ) {
     Text(label, Modifier.padding(bottom = 6.dp), style = GlossType.Small)
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
+    Row(Modifier.fillMaxWidth()) {
         options.forEach { option ->
-            ColorSwatch(option, selected = option.argb == selectedArgb) { onSelect(option.argb) }
+            ColorSwatch(option, selected = option.argb == selectedArgb, modifier = Modifier.weight(1f)) {
+                onSelect(option.argb)
+            }
         }
     }
 }
 
 @Composable
-private fun ColorSwatch(option: WidgetColorOption, selected: Boolean, onClick: () -> Unit) {
+private fun ColorSwatch(
+    option: WidgetColorOption,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     Box(
-        Modifier
-            .size(48.dp)
+        modifier
+            .height(48.dp)
             .clip(CircleShape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = option.name },
@@ -365,13 +407,13 @@ private fun ColorSwatch(option: WidgetColorOption, selected: Boolean, onClick: (
     ) {
         Box(
             Modifier
-                .size(40.dp)
+                .size(38.dp)
                 .then(if (selected) Modifier.border(2.dp, Gloss.colors.ink, CircleShape) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             Box(
                 Modifier
-                    .size(32.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .background(Color(option.argb))
                     .border(1.dp, Gloss.colors.ink.copy(alpha = 0.45f), CircleShape),

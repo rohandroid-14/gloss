@@ -18,13 +18,11 @@ class WidgetPaletteTest {
             DarkPalette.pink.toArgb(),
             DarkPalette.green.toArgb(),
             DarkPalette.sky.toArgb(),
-            DarkPalette.slate.toArgb(),
-            DarkPalette.beige.toArgb(),
             DarkPalette.apricot.toArgb(),
             DarkPalette.peach.toArgb(),
             DarkPalette.background.toArgb(),
         )
-        assertEquals(9, WidgetPalette.darkColors.size)
+        assertEquals(7, WidgetPalette.darkColors.size)
         assertEquals(expected, WidgetPalette.darkColors.map { it.argb })
         assertTrue(WidgetPalette.darkColors.all { it.isDark })
     }
@@ -36,20 +34,18 @@ class WidgetPaletteTest {
             LightPalette.pink.toArgb(),
             LightPalette.green.toArgb(),
             LightPalette.sky.toArgb(),
-            LightPalette.slate.toArgb(),
-            LightPalette.beige.toArgb(),
             LightPalette.apricot.toArgb(),
             LightPalette.peach.toArgb(),
             LightPalette.background.toArgb(),
         )
-        assertEquals(9, WidgetPalette.lightColors.size)
+        assertEquals(7, WidgetPalette.lightColors.size)
         assertEquals(expected, WidgetPalette.lightColors.map { it.argb })
         assertTrue(WidgetPalette.lightColors.none { it.isDark })
     }
 
     @Test
     fun allColorsHaveNoDuplicateArgbValues() {
-        assertEquals(18, WidgetPalette.allColors.size)
+        assertEquals(14, WidgetPalette.allColors.size)
         assertEquals(WidgetPalette.allColors.size, WidgetPalette.allColors.map { it.argb }.toSet().size)
     }
 
@@ -67,5 +63,13 @@ class WidgetPaletteTest {
     @Test
     fun validArgbMatchesAllColors() {
         assertEquals(WidgetPalette.allColors.map { it.argb }.toSet(), WidgetPalette.validArgb)
+    }
+
+    @Test
+    fun slateAndBeigeAreExcludedFromValidArgb() {
+        assertFalse(DarkPalette.slate.toArgb() in WidgetPalette.validArgb)
+        assertFalse(DarkPalette.beige.toArgb() in WidgetPalette.validArgb)
+        assertFalse(LightPalette.slate.toArgb() in WidgetPalette.validArgb)
+        assertFalse(LightPalette.beige.toArgb() in WidgetPalette.validArgb)
     }
 }
